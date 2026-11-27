@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GraphModel } from './graph'
 import { createLayout, LAYOUT_STEP, tickLayout, type LayoutNode, type LayoutState } from './layout'
+import { createRebound, reboundPosition, REBOUND_DURATION_MS, type Rebound } from './rebound'
 
 type Point = { x: number; y: number }
 type View = { x: number; y: number; zoom: number }
-type NodeDrag = { mode: 'drag'; id: string; start: Point; origin: Point; offset: Point; moved: boolean }
-type Pointer = { pointerId: number; point: Point } & (NodeDrag | { mode: 'pan' })
+type NodeDrag = {
+  mode: 'drag'
+  id: string
+  start: Point
+  point: Point
+  origin: Point
+  offset: Point
+  moved: boolean
+  motion?: { direction: Point; time: number }
+}
+type Pointer = { pointerId: number } & (NodeDrag | { mode: 'pan'; point: Point })
 
 type GraphCanvasProps = {
   graph: GraphModel
@@ -18,6 +28,8 @@ type GraphCanvasProps = {
 
 const NODE_RADIUS = 8
 const DRAG_THRESHOLD = 4 // CSS pixels, regardless of zoom.
+const RECENT_MOTION_MS = 90
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MIN_ZOOM = 0.35
 const MAX_ZOOM = 2.4
 const BACKGROUND = '#101010'
@@ -38,6 +50,7 @@ export function GraphCanvas({
   const stageRef = useRef<HTMLDivElement>(null)
   const requestDrawRef = useRef<(() => void) | null>(null)
   const layoutRef = useRef<LayoutState>(new Map())
+  const reboundsRef = useRef(new Map<string, Rebound>())
   const layoutAwakeRef = useRef(false)
   const viewRef = useRef<View>({ x: 0, y: 0, zoom: 1 })
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
@@ -117,6 +130,7 @@ export function GraphCanvas({
     pointerRef.current = null
     const canvas = canvasRef.current
     if (pointer && canvas?.hasPointerCapture(pointer.pointerId)) canvas.releasePointerCapture(pointer.pointerId)
+    reboundsRef.current.clear()
     layoutRef.current = createLayout(graph)
     layoutAwakeRef.current = false
     selectedRef.current = null
@@ -219,7 +233,7 @@ export function GraphCanvas({
       }
     }
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY)
     let frame: number | null = null
     let lastTime: number | null = null
     let accumulator = 0
@@ -229,7 +243,17 @@ export function GraphCanvas({
     }
     const animate = (time: number) => {
       frame = null
-      if (layoutAwakeRef.current && !pausedRef.current && !reducedMotion.matches) {
+      const canAnimate = !pausedRef.current && !reducedMotion.matches
+      for (const [id, rebound] of reboundsRef.current) {
+        const done = !canAnimate || time >= rebound.startedAt + REBOUND_DURATION_MS
+        const node = layoutRef.current.get(id)!
+        const point = done ? rebound.target : reboundPosition(rebound, time)
+        node.x = point.x
+        node.y = point.y
+        if (done) reboundsRef.current.delete(id)
+        layoutAwakeRef.current = true
+      }
+      if (layoutAwakeRef.current && canAnimate) {
         const delta = lastTime === null ? LAYOUT_STEP : (time - lastTime) / 1000
         lastTime = time
         accumulator = Math.min(accumulator + delta, MAX_LAYOUT_STEPS_PER_FRAME * LAYOUT_STEP)
@@ -237,7 +261,7 @@ export function GraphCanvas({
           layoutAwakeRef.current = tickLayout(layoutRef.current, graph.edges)
           accumulator -= LAYOUT_STEP
         }
-        if (layoutAwakeRef.current) requestDraw()
+        if (layoutAwakeRef.current || reboundsRef.current.size) requestDraw()
       }
       if (frame === null) {
         lastTime = null
@@ -295,7 +319,8 @@ export function GraphCanvas({
       node.held = true
       const center = worldToScreen(node)
       const offset = { x: center.x - point.x, y: center.y - point.y }
-      const origin = { x: node.x, y: node.y }
+      const origin = reboundsRef.current.get(node.id)?.target ?? { x: node.x, y: node.y }
+      reboundsRef.current.delete(node.id)
       pointerRef.current = { mode: 'drag', pointerId, id: node.id, start: point, point, offset, origin, moved: false }
     } else {
       selectedRef.current = null
@@ -314,11 +339,17 @@ export function GraphCanvas({
     layoutAwakeRef.current = true
   }
 
+  const trackDragMotion = (drag: NodeDrag, point: Point, time: number) => {
+    const direction = { x: point.x - drag.point.x, y: point.y - drag.point.y }
+    if (direction.x || direction.y) drag.motion = { direction, time }
+  }
+
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const point = getCanvasPoint(event)
     const pointer = pointerRef.current
     if (pointer && pointer.pointerId !== event.pointerId) return
     if (pointer?.mode === 'drag') {
+      trackDragMotion(pointer, point, event.timeStamp)
       const node = layoutRef.current.get(pointer.id)
       if (node) placeDraggedNode(pointer, node, point)
     } else if (pointer?.mode === 'pan') {
@@ -338,10 +369,20 @@ export function GraphCanvas({
     if (pointer.mode === 'drag') {
       const node = layoutRef.current.get(pointer.id)
       if (node) {
-        if (drop) {
-          placeDraggedNode(pointer, node, getCanvasPoint(event))
-          if (pointer.moved) node.manuallyPlaced = true
-        } else if (pointer.moved) {
+        const point = drop ? getCanvasPoint(event) : pointer.point
+        if (drop) placeDraggedNode(pointer, node, point)
+        if (drop && pointer.moved) {
+          node.manuallyPlaced = true
+          if (!pausedRef.current && !window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+            trackDragMotion(pointer, point, event.timeStamp)
+            const travel = { x: point.x - pointer.start.x, y: point.y - pointer.start.y }
+            const distance = Math.hypot(travel.x, travel.y)
+            const motion = pointer.motion
+            const direction = motion && (!distance || event.timeStamp - motion.time <= RECENT_MOTION_MS) ? motion.direction : travel
+            const rebound = createRebound({ x: node.x, y: node.y }, direction, distance, viewRef.current.zoom, performance.now())
+            if (rebound) reboundsRef.current.set(node.id, rebound)
+          }
+        } else {
           node.x = pointer.origin.x
           node.y = pointer.origin.y
         }
