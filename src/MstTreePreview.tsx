@@ -6,10 +6,10 @@ import type { ForceLink, ForceNode } from './force-data'
 import type { GraphModel } from './graph'
 import { BACKGROUND, LABEL_COLOR, MST_ACCEPTED_COLOR, MST_START_COLOR } from './graph-colors'
 import { updateTreeData } from './mst-tree-data'
+import { fitTreeCamera } from './tree-camera'
 
 const acceptedChannels = [1, 3, 5].map((offset) => parseInt(MST_ACCEPTED_COLOR.slice(offset, offset + 2), 16)).join(', ')
 const APPEAR_MS = 180
-const BASE_ZOOM = 1.05
 type TreeView = ForceGraph<ForceNode, ForceLink>
 
 export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootIds, labelFonts }: {
@@ -84,10 +84,12 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
           return
         }
         if (resetCamera) {
-          resetCamera = false
-          view.zoom(BASE_ZOOM).centerAt(0, 0)
-        }
-        fitIfClipped()
+          const camera = fitTreeCamera(view.getGraphBbox() ?? null, view.width(), view.height())
+          if (camera) {
+            resetCamera = false
+            view.zoom(camera.zoom).centerAt(camera.x, camera.y)
+          }
+        } else fitIfClipped()
       })
     }
     const opacity = (item: ForceNode | string) => {
@@ -166,6 +168,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
     syncMotion()
     const resize = () => {
       view.width(host.clientWidth).height(host.clientHeight)
+      resetCamera = true
       scheduleFit()
     }
     const observer = new ResizeObserver(resize)

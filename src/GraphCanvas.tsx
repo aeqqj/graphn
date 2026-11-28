@@ -63,6 +63,8 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     const host = hostRef.current
     if (!host) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const touchInput = window.matchMedia('(pointer: coarse)')
+    const compactView = window.matchMedia('(max-width: 760px)')
     const view = new ForceGraph<ForceNode, ForceLink>(host)
     viewRef.current = view
     const nodeHover = createHoverTransition<ForceNode>(() => redraw())
@@ -76,7 +78,7 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     }
     const drawNode = (node: ForceNode, ctx: CanvasRenderingContext2D, scale: number) => {
       const active = isSelected('node', node.id)
-      const radius = NODE_RADIUS + (active ? 1.5 : 0)
+      const radius = Math.max(NODE_RADIUS, compactView.matches ? 6 / scale : 0) + (active ? 1.5 : 0)
       ctx.fillStyle = node.accent
       ctx.beginPath()
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2)
@@ -174,7 +176,8 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     const paintPointer = (node: ForceNode, color: string, ctx: CanvasRenderingContext2D, scale: number) => {
       ctx.fillStyle = color
       ctx.beginPath()
-      ctx.arc(node.x, node.y, NODE_RADIUS + (isSelected('node', node.id) ? 1.5 : 0) + 1 / scale, 0, Math.PI * 2)
+      const radius = NODE_RADIUS + (isSelected('node', node.id) ? 1.5 : 0) + 1 / scale
+      ctx.arc(node.x, node.y, Math.max(radius, touchInput.matches || compactView.matches ? 22 / scale : 0), 0, Math.PI * 2)
       ctx.fill()
     }
     const paintLinkPointer = (link: ForceLink, color: string, ctx: CanvasRenderingContext2D, scale: number) => {
@@ -259,7 +262,11 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     // Flush the library's throttled picking canvas before a quick re-grab.
     host.addEventListener('pointerdown', refreshPointerArea, true)
     reducedMotion.addEventListener('change', syncPause)
-    const resize = () => { view.width(host.clientWidth).height(host.clientHeight) }
+    const resize = () => {
+      view.width(host.clientWidth).height(host.clientHeight)
+      cancelAnimationFrame(fitFrame)
+      fitFrame = requestAnimationFrame(() => fitView(view))
+    }
     const observer = new ResizeObserver(resize)
     observer.observe(host)
     resize()

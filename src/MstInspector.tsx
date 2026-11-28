@@ -4,6 +4,8 @@ import type { GraphEdge, GraphModel } from './graph'
 import type { MstAlgorithm, MstFrame } from './mst'
 import { getMstComparison, type MstComparisonRow } from './mst-comparison'
 import { MstTreePreview } from './MstTreePreview'
+import { usePanelResize } from './use-panel-resize'
+import type { PanelSize } from './panel-size'
 
 type ComparisonProps = {
   graph: GraphModel
@@ -36,6 +38,7 @@ function decisionLabel(algorithm: MstAlgorithm, phase: MstFrame['phase'] | undef
 }
 
 export function MstInspector({ graph, algorithm, startNodeId, frames, index, playing, previewRun, primComparison, labelFonts }: Props) {
+  const { panelRef, sizeStyle, handleProps } = usePanelResize(undefined, 'tree')
   const frame = frames[index]
   const phase = frame?.phase
   const labels = useMemo(() => new Map(graph.nodes.map(({ id, label }) => [id, label])), [graph.nodes])
@@ -72,36 +75,50 @@ export function MstInspector({ graph, algorithm, startNodeId, frames, index, pla
     : `${components} ${components === 1 ? 'component' : 'components'} · ${merges} ${merges === 1 ? 'merge' : 'merges'}`
 
   return (
-    <>
+    <div ref={panelRef} className="mst-preview-panel" style={sizeStyle}>
+      <div className="mst-tree-frame">
       {frame ? <MstTreePreview key={previewRun} graph={graph} acceptedIds={frame.acceptedEdgeIds} startNodeId={startNodeId} componentRootIds={frame.componentRootIds} labelFonts={labelFonts} />
         : <div className="mst-tree" aria-hidden="true" />}
+        <button type="button" className="mst-tree-resize" aria-label="Resize tree preview"
+          title="Drag to resize · Arrow keys to resize · Home to reset" {...handleProps('corner')}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 12 7-7M9 12l3-3" /></svg>
+        </button>
+      </div>
       <div className="mst-caption" role="status" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
         <p className="mst-decision" data-phase={phase}>{headline}</p>
         <p className="mst-progress">{progress}</p>
         {frame && <p className="mst-weight">Weight <strong>{frame.totalWeight}</strong></p>}
       </div>
-    </>
+    </div>
   )
 }
 
-type DetailsProps = ComparisonProps & { currentEdgeId?: string | null }
+type DetailsProps = ComparisonProps & { currentEdgeId?: string | null; onResize?: (size: PanelSize | null) => void }
 
 const detailViews = ['State', 'Edge comparison', 'Matrix'] as const
 
-export function MstDetails({ graph, algorithm, frames, index, previewRun, currentEdgeId }: DetailsProps) {
+export function MstDetails({ graph, algorithm, frames, index, previewRun, currentEdgeId, onResize }: DetailsProps) {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<(typeof detailViews)[number]>('State')
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const { panelRef, sizeStyle, resized, resizing, handleProps } = usePanelResize(onResize)
   const frame = frames[index]
 
   return (
-    <div className="mst-details" onKeyDown={(event) => {
+    <div ref={panelRef} className="mst-details" style={sizeStyle}
+      data-open={open} data-resized={resized} data-resizing={resizing} onKeyDown={(event) => {
       if (event.key !== 'Escape' || !open) return
       event.stopPropagation()
       setOpen(false)
       toggleRef.current?.focus()
     }}>
       <div className="mst-details-controls">
+        {open && <button type="button" className="mst-resize-grip" aria-label="Resize simulation details"
+          title="Drag to resize · Arrow keys to resize · Home to reset" {...handleProps('corner')}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M3 11V3h8M6 9V6h3" />
+          </svg>
+        </button>}
         <button ref={toggleRef} type="button" className="tool-button label-button mst-details-toggle"
           aria-expanded={open} aria-controls="mst-details-content" onClick={() => setOpen(!open)}>
           Simulation details
@@ -114,12 +131,20 @@ export function MstDetails({ graph, algorithm, frames, index, previewRun, curren
           {detailViews.map((option) => <option key={option}>{option}</option>)}
         </select>}
       </div>
-      <div key={`${view}:${previewRun}`} id="mst-details-content" className="mst-details-scroll"
-        hidden={!open} role="region" aria-label={view} tabIndex={0}>
-        {open && view === 'State' && <MstState graph={graph} algorithm={algorithm} frame={frame} />}
-        {open && view === 'Edge comparison' && <EdgeComparison graph={graph} algorithm={algorithm} frames={frames} index={index} />}
-        {open && view === 'Matrix' && <AdjacencyMatrix graph={graph} currentEdgeId={currentEdgeId ?? frame?.edgeId} />}
+      <div className="mst-details-body" inert={!open} aria-hidden={!open}>
+        <div key={`${view}:${previewRun}`} id="mst-details-content" className="mst-details-scroll"
+          role="region" aria-label={view} tabIndex={open ? 0 : -1}>
+          {view === 'State' && <MstState graph={graph} algorithm={algorithm} frame={frame} />}
+          {view === 'Edge comparison' && <EdgeComparison graph={graph} algorithm={algorithm} frames={frames} index={index} />}
+          {view === 'Matrix' && <AdjacencyMatrix graph={graph} currentEdgeId={currentEdgeId ?? frame?.edgeId} />}
+        </div>
       </div>
+      {open && <>
+        <button type="button" className="mst-resize-handle mst-resize-top" aria-label="Resize details height"
+          title="Drag to resize height · Arrow keys to resize · Home to reset" {...handleProps('top')} />
+        <button type="button" className="mst-resize-handle mst-resize-left" aria-label="Resize details width"
+          title="Drag to resize width · Arrow keys to resize · Home to reset" {...handleProps('left')} />
+      </>}
     </div>
   )
 }
@@ -178,7 +203,7 @@ function AdjacencyMatrix({ graph, currentEdgeId }: { graph: GraphModel; currentE
             {graph.nodes.map(({ id: target }) => {
               const edge = adjacency.get(id)?.get(target)
               return <td key={target} data-current={edge && edge.id === currentEdgeId ? 'true' : undefined}>
-                {edge?.weight ?? '—'}
+                {edge ? edge.weight : <span className="mst-matrix-empty">—</span>}
               </td>
             })}
           </tr>

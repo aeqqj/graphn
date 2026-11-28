@@ -7,6 +7,7 @@ import { demoGraph, type GraphModel } from './graph'
 import { karateClubGraph } from './karate-club'
 import { lesMiserablesGraph } from './les-miserables'
 import { MstDetails, MstInspector } from './MstInspector'
+import type { PanelSize } from './panel-size'
 import { MstControls } from './MstControls'
 import { useMstSession } from './use-mst-session'
 import SettingsPanel from './SettingsPanel'
@@ -62,6 +63,7 @@ function App() {
   const [edits, setEdits] = useState<Partial<Record<Preset, GraphModel>>>({})
   const graph = edits[preset] ?? presets[preset].graph
   const [treeOpen, setTreeOpen] = useState(true)
+  const [dockSize, setDockSize] = useState<PanelSize | null>(null)
   const mst = useMstSession(graph, settings.playbackSpeed)
   const { algorithm, startNodeId, frames, frameIndex, playing, previewRun, primComparison, mstHighlights, changeStart } = mst
   const setGraph = (next: GraphModel) => {
@@ -190,7 +192,8 @@ function App() {
 
   return (
     <main className={`app-shell${algorithm !== 'explore' ? ' has-mst-panels' : ''}`} style={uiStyle}>
-      <div className={`graph-workspace${algorithm !== 'explore' && treeOpen ? ' has-mst-tree' : ''}`}>
+      <div className={`graph-workspace${algorithm !== 'explore' && treeOpen ? ' has-mst-tree' : ''}`}
+        style={dockSize ? { '--dock-width': `${dockSize.width}px`, '--dock-height': `${dockSize.height}px` } as CSSProperties : undefined}>
       {is3D ? (
         <GraphCanvas3D key={preset} {...canvasProps} onUnavailable={() => {
           setIs3D(false)
@@ -276,7 +279,7 @@ function App() {
               labelFonts={labelFonts} />}
           </aside>
           <MstDetails graph={graph} algorithm={algorithm} frames={frames} index={frameIndex}
-            previewRun={previewRun} currentEdgeId={primComparison?.edgeId} />
+            previewRun={previewRun} currentEdgeId={primComparison?.edgeId} onResize={setDockSize} />
         </div>
       )}
       </div>

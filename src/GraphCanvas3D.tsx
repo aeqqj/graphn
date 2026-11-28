@@ -223,7 +223,11 @@ export function GraphCanvas3D(props: Props) {
       surface.setAttribute('aria-label', 'Interactive 3D weighted graph canvas')
       surface.setAttribute('aria-describedby', 'canvas-help')
       surface.addEventListener('webglcontextlost', unavailable)
-      const resize = () => { next.width(host.clientWidth).height(host.clientHeight) }
+      const resize = () => {
+        next.width(host.clientWidth).height(host.clientHeight)
+        cancelAnimationFrame(fitFrame)
+        fitFrame = requestAnimationFrame(() => fitView(next))
+      }
       observer = new ResizeObserver(resize)
       observer.observe(host)
       resize()
