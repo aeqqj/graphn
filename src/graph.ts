@@ -1,3 +1,5 @@
+import { GROUP_COLORS } from './graph-colors.ts'
+
 export type GraphNode = {
   id: string
   label: string
@@ -20,14 +22,14 @@ export type GraphModel = {
 /** A small, connected, weighted graph used as the initial simulation fixture. */
 export const demoGraph: GraphModel = {
   nodes: [
-    { id: 'a', label: 'A', group: 'blue', accent: '#0079ff' },
-    { id: 'b', label: 'B', group: 'teal', accent: '#00dfa2' },
-    { id: 'c', label: 'C', group: 'yellow', accent: '#f6fa70' },
-    { id: 'd', label: 'D', group: 'pink', accent: '#ff0060' },
-    { id: 'e', label: 'E', group: 'blue', accent: '#0079ff' },
-    { id: 'f', label: 'F', group: 'teal', accent: '#00dfa2' },
-    { id: 'g', label: 'G', group: 'yellow', accent: '#f6fa70' },
-    { id: 'h', label: 'H', group: 'pink', accent: '#ff0060' },
+    { id: 'a', label: 'A', group: 'blue', accent: GROUP_COLORS.blue },
+    { id: 'b', label: 'B', group: 'teal', accent: GROUP_COLORS.teal },
+    { id: 'c', label: 'C', group: 'yellow', accent: GROUP_COLORS.yellow },
+    { id: 'd', label: 'D', group: 'pink', accent: GROUP_COLORS.pink },
+    { id: 'e', label: 'E', group: 'blue', accent: GROUP_COLORS.blue },
+    { id: 'f', label: 'F', group: 'teal', accent: GROUP_COLORS.teal },
+    { id: 'g', label: 'G', group: 'yellow', accent: GROUP_COLORS.yellow },
+    { id: 'h', label: 'H', group: 'pink', accent: GROUP_COLORS.pink },
   ],
   edges: [
     { id: 'ab', source: 'a', target: 'b', weight: 4 },
