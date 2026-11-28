@@ -7,11 +7,13 @@ type Props = {
   treeOpen: boolean
   onAlgorithmChange: (algorithm: AlgorithmChoice) => void
   onStartChange: (id: string | null) => void
+  onGoalChange: (id: string | null) => void
   toggleTree: () => void
 }
 
-export function MstControls({ nodes, session, treeOpen, onAlgorithmChange, onStartChange, toggleTree }: Props) {
-  const { algorithm, startNodeId, mstIndex, lastIndex, forwardLabel, playing, moveMst, togglePlaying, restartMst } = session
+export function MstControls({ nodes, session, treeOpen, onAlgorithmChange, onStartChange, onGoalChange, toggleTree }: Props) {
+  const { algorithm, startNodeId, goalNodeId, mstIndex, lastIndex, forwardLabel, playing, moveMst, togglePlaying, restartMst } = session
+  const isDijkstra = algorithm === 'dijkstra'
   return (
     <div className="algorithm-strip" role="group" aria-label="Algorithm controls">
       <div className="algorithm-setup">
@@ -21,9 +23,10 @@ export function MstControls({ nodes, session, treeOpen, onAlgorithmChange, onSta
             <option value="explore">Explore</option>
             <option value="kruskal">Kruskal</option>
             <option value="prim">Prim</option>
+            <option value="dijkstra">Dijkstra</option>
           </select>
         </div>
-        {algorithm === 'prim' && nodes.length > 0 && (
+        {(algorithm === 'prim' || isDijkstra) && nodes.length > 0 && (
           <div className="algorithm-field mst-start">
             <label htmlFor="prim-start">Start node</label>
             <select id="prim-start" className="preset-select" value={startNodeId ?? ''} onChange={(event) => onStartChange(event.target.value || null)}>
@@ -32,11 +35,20 @@ export function MstControls({ nodes, session, treeOpen, onAlgorithmChange, onSta
             </select>
           </div>
         )}
+        {isDijkstra && nodes.length > 0 && (
+          <div className="algorithm-field mst-start">
+            <label htmlFor="dijkstra-goal">Target</label>
+            <select id="dijkstra-goal" className="preset-select" value={goalNodeId ?? ''} onChange={(event) => onGoalChange(event.target.value || null)}>
+              <option value="">All nodes</option>
+              {nodes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
+        )}
       </div>
       {algorithm !== 'explore' && (<>
-        <div className="mst-playback" role="group" aria-label="MST playback">
+        <div className="mst-playback" role="group" aria-label={isDijkstra ? 'Dijkstra playback' : 'MST playback'}>
           <button className="tool-button label-button" type="button" disabled={mstIndex === 0} onClick={() => moveMst(mstIndex - 1)}>Back</button>
-          <button className={`tool-button label-button${algorithm === 'prim' ? ' mst-prim-forward' : ''}`} type="button"
+          <button className={`tool-button label-button${algorithm === 'prim' || isDijkstra ? ' mst-prim-forward' : ''}`} type="button"
             disabled={mstIndex >= lastIndex} onClick={() => moveMst(mstIndex + 1)}>{forwardLabel}</button>
           <button className="tool-button label-button mst-play" type="button" data-playing={playing}
             disabled={mstIndex >= lastIndex} onClick={togglePlaying}>{playing ? 'Pause' : 'Play'}</button>

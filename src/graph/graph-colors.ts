@@ -20,6 +20,7 @@ export const MST_START_COLOR = INCIDENT_EDGE_COLOR
 export const MST_CANDIDATE_COLOR = '#f3be7c'
 export const MST_ACCEPTED_COLOR = '#b4d4cf'
 export const MST_REJECTED_COLOR = '#d8647e'
+export const DIJKSTRA_PATH_COLOR = '#7e98e8'
 
 export const GROUP_COLORS = {
   blue: '#6e94b2',

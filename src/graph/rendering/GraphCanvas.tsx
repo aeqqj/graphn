@@ -5,7 +5,7 @@ import { configure2DPhysics } from './force-2d'
 import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { BACKGROUND, DIJKSTRA_PATH_COLOR, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_ACCEPTED_COLOR, MST_CANDIDATE_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from './mst-highlights'
 
 export type GraphPoint = { x: number; y: number; z?: number }
@@ -84,14 +84,17 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2)
       ctx.fill()
       const start = mst.current?.startNodeId === node.id
+      const current = mst.current?.currentNodeId === node.id
+      const goal = mst.current?.goalNodeId === node.id
+      const ring = current ? MST_CANDIDATE_COLOR : goal ? DIJKSTRA_PATH_COLOR : start ? MST_START_COLOR : null
       const hover = nodeHover.get(node)
-      if (start || active || hover > 0) {
-        ctx.strokeStyle = start ? MST_START_COLOR : active ? SELECTED_EDGE_COLOR : HOVER_COLOR
-        ctx.lineWidth = 1 / scale
+      if (ring || active || hover > 0) {
+        ctx.strokeStyle = ring ?? (active ? SELECTED_EDGE_COLOR : HOVER_COLOR)
+        ctx.lineWidth = (current ? 1.5 : 1) / scale
         ctx.beginPath()
         ctx.arc(node.x, node.y, radius + 4 / scale, 0, Math.PI * 2)
         const alpha = ctx.globalAlpha
-        if (!start && !active) ctx.globalAlpha = alpha * hover
+        if (!ring && !active) ctx.globalAlpha = alpha * hover
         ctx.stroke()
         ctx.globalAlpha = alpha
       }
@@ -104,6 +107,17 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       const y = node.y + radius + 14 / scale
       ctx.strokeText(node.label, node.x, y)
       ctx.fillText(node.label, node.x, y)
+      const distances = mst.current?.nodeDistances
+      if (distances && node.id in distances) {
+        const dist = distances[node.id]
+        const distText = Number.isFinite(dist) ? String(dist) : '∞'
+        ctx.font = edgeWeightFont(fontsRef.current, scale)
+        ctx.fillStyle = current ? MST_CANDIDATE_COLOR
+          : mst.current?.settledNodeIds?.has(node.id) ? MST_ACCEPTED_COLOR : LABEL_COLOR
+        const distY = y + 13 * fontsRef.current.edgeWeightScale / scale
+        ctx.strokeText(distText, node.x, distY)
+        ctx.fillText(distText, node.x, distY)
+      }
     }
     const drawLink = (link: ForceLink, ctx: CanvasRenderingContext2D, scale: number) => {
       const { source, target } = link

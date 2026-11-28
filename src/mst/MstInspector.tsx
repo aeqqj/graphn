@@ -180,7 +180,7 @@ function MstState({ graph, algorithm, frame }: Pick<ComparisonProps, 'graph' | '
   )
 }
 
-function AdjacencyMatrix({ graph, currentEdgeId }: { graph: GraphModel; currentEdgeId?: string | null }) {
+export function AdjacencyMatrix({ graph, currentEdgeId }: { graph: GraphModel; currentEdgeId?: string | null }) {
   const adjacency = useMemo(() => {
     const byNode = new Map(graph.nodes.map(({ id }) => [id, new Map<string, GraphEdge>()]))
     for (const edge of graph.edges) {

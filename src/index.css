@@ -384,7 +384,8 @@ button {
 }
 
 .algorithm-setup {
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .algorithm-field {
@@ -819,6 +820,14 @@ button {
 .mst-comparison [data-status='current'] th,
 .mst-comparison [data-status='current'] .mst-edge-weight {
   color: var(--gold);
+}
+
+.dijkstra-table th[scope='row'] {
+  width: 24%;
+}
+
+.dijkstra-table [data-status='settled'] .mst-edge-weight {
+  color: var(--success);
 }
 
 .mst-matrix th,
