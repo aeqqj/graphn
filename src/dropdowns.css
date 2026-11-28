@@ -1,0 +1,97 @@
+:is(select.preset-select, .graphn-settings select, .creation-field select) {
+  appearance: none;
+  color-scheme: dark;
+  min-width: 0;
+  padding-inline: 10px 30px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2390a0b5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+:is(select.preset-select, .graphn-settings select, .creation-field select):hover {
+  border-color: var(--subtle);
+  background-color: var(--overlay);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2390a0b5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
+
+:is(select.preset-select, .graphn-settings select, .creation-field select):focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+  border-color: var(--iris);
+}
+
+:is(select.preset-select, .graphn-settings select, .creation-field select):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@supports (appearance: base-select) {
+  :is(select.preset-select, .graphn-settings select, .creation-field select),
+  :is(select.preset-select, .graphn-settings select, .creation-field select)::picker(select) {
+    appearance: base-select;
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select)::picker-icon {
+    display: none;
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select):open {
+    border-color: var(--iris);
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select)::picker(select) {
+    min-width: anchor-size(width);
+    max-width: calc(100vw - 24px);
+    max-height: min(320px, 50dvh);
+    margin-block: 6px;
+    padding: 4px;
+    border: 1px solid var(--subtle);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select) option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 38px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select) option:checked {
+    background: color-mix(in srgb, var(--iris) 16%, var(--surface));
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select) option:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--overlay);
+  }
+
+  :is(select.preset-select, .graphn-settings select, .creation-field select) option::checkmark {
+    order: 2;
+    margin-inline-start: auto;
+    color: var(--iris);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(select.preset-select, .graphn-settings select, .creation-field select) {
+    transition: none;
+  }
+}
