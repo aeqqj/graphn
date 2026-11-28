@@ -48,7 +48,7 @@ export function GraphToolbar({
   return (
     <div className="toolbar">
       <div className="graph-view" role="group" aria-label="Graph view">
-        <span className="wordmark">graphn</span>
+        <img className="wordmark" src="/brand/graphn-logo-dark.svg" alt="graphn" width="373" height="98" />
         <div className="view-tools">
           <GraphRandomizer onGenerate={randomize} />
           <button className="tool-button label-button" type="button" aria-pressed={is3D} aria-label="3D view" onClick={toggleView}>3D</button>

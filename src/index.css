@@ -204,10 +204,10 @@ button {
 }
 
 .wordmark {
-  color: var(--text);
-  font-size: calc(15px * var(--ui-scale, 1));
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  display: block;
+  flex: none;
+  width: 90px;
+  height: auto;
 }
 
 .tool-button {
@@ -920,6 +920,10 @@ button {
     gap: 0 6px;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--divider);
+  }
+
+  .wordmark {
+    width: 68px;
   }
 
   .graph-view {
