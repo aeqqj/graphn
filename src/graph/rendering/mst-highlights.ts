@@ -1,4 +1,4 @@
-import { MST_ACCEPTED_COLOR, MST_CANDIDATE_COLOR, MST_REJECTED_COLOR } from './graph-colors.ts'
+import { MST_ACCEPTED_COLOR, MST_CANDIDATE_COLOR, MST_REJECTED_COLOR } from '../graph-colors.ts'
 
 export type MstHighlights = {
   acceptedEdgeIds: ReadonlySet<string>

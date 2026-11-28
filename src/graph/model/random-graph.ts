@@ -1,5 +1,5 @@
 import type { GraphModel } from './graph.ts'
-import { GROUP_COLORS } from './graph-colors.ts'
+import { GROUP_COLORS } from '../graph-colors.ts'
 import { addNode } from './graph-editing.ts'
 
 export type RandomGraphOptions = {

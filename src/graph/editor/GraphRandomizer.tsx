@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Modal } from './Modal'
-import type { RandomGraphOptions } from './random-graph'
+import { Modal } from '../../shared/ui/Modal'
+import type { RandomGraphOptions } from '../model/random-graph'
 
 type Props = { onGenerate: (options: RandomGraphOptions) => void }
 

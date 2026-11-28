@@ -1,5 +1,5 @@
 import type { GraphModel } from './graph'
-import { GROUP_COLORS } from './graph-colors.ts'
+import { GROUP_COLORS } from '../graph-colors.ts'
 
 // NetworkX's post-split "Mr. Hi" membership, using the paper's 1-based IDs.
 const mrHi = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 17, 18, 20, 22])

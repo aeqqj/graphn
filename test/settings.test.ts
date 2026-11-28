@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { DEFAULT_SETTINGS, FONT_FAMILIES, loadSettings, saveSettings, type GraphnSettings } from '../src/settings.ts'
+import { DEFAULT_SETTINGS, FONT_FAMILIES, loadSettings, saveSettings, type GraphnSettings } from '../src/settings/settings.ts'
 
 function mockWindow(t: TestContext, value: { readonly localStorage: Pick<Storage, 'getItem' | 'setItem'> } | undefined) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'window')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { edgeWeightFont, nodeLabelFont, type CanvasFonts } from '../src/canvas-fonts.ts'
+import { edgeWeightFont, nodeLabelFont, type CanvasFonts } from '../src/graph/rendering/canvas-fonts.ts'
 
 const fonts: CanvasFonts = { text: 'sans-serif', numbers: 'monospace', nodeLabelScale: 1, edgeWeightScale: 1 }
 

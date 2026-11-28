@@ -1,4 +1,4 @@
-import { GROUP_COLORS } from './graph-colors.ts'
+import { GROUP_COLORS } from '../graph-colors.ts'
 
 export type GraphNode = {
   id: string

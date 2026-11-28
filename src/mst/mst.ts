@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphModel } from './graph'
+import type { GraphEdge, GraphModel } from '../graph/model/graph'
 
 export type MstAlgorithm = 'kruskal' | 'prim'
 

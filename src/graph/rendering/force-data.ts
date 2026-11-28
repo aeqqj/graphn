@@ -1,5 +1,5 @@
 import type { GraphData, LinkObject, NodeObject } from 'force-graph'
-import type { GraphModel, GraphNode } from './graph'
+import type { GraphModel, GraphNode } from '../model/graph'
 
 export type ForceNode = GraphNode & NodeObject & { x: number; y: number; z?: number }
 export type ForceLink = LinkObject<ForceNode> & { id: string; weight: number }

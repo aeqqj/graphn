@@ -1,4 +1,4 @@
-import { Modal } from './Modal'
+import { Modal } from '../../shared/ui/Modal'
 import type { useGraphEditor } from './use-graph-editor'
 
 type Props = ReturnType<typeof useGraphEditor>['dialog']

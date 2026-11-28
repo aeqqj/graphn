@@ -3,9 +3,9 @@ import ForceGraph from 'force-graph'
 import { edgeWeightFont, loadCanvasFonts, nodeLabelFont, type CanvasFonts } from './canvas-fonts'
 import { configure2DPhysics } from './force-2d'
 import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
-import type { GraphModel } from './graph'
+import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from './graph-colors'
+import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from './mst-highlights'
 
 export type GraphPoint = { x: number; y: number; z?: number }

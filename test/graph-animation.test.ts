@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createHoverTransition } from '../src/graph-animation.ts'
-import { EDGE_COLOR, HOVER_COLOR, mixHexColors } from '../src/graph-colors.ts'
+import { createHoverTransition } from '../src/graph/rendering/graph-animation.ts'
+import { EDGE_COLOR, HOVER_COLOR, mixHexColors } from '../src/graph/graph-colors.ts'
 
 test('hover colors ease in and out, reverse from the current blend, and skip reduced motion', (t) => {
   const motion = Object.assign(new EventTarget(), { matches: false })

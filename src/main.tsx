@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
-import App from './App'
-import { StartupIntro } from './StartupIntro'
+import App from './app/App'
+import { StartupIntro } from './branding/StartupIntro'
 import './index.css'
-import './dropdowns.css'
+import './styles/dropdowns.css'
 
 createRoot(document.getElementById('root')!).render(<><App /><StartupIntro /></>)

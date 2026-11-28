@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resizeTree } from '../src/panel-size.ts'
+import { resizeTree } from '../src/mst/panel-size.ts'
 
 test('tree resize stays square and follows the bottom-right handle', () => {
   assert.deepEqual(resizeTree({ width: 180, height: 180 }, { width: 40, height: 10 }, { width: 400, height: 300 }), { width: 220, height: 220 })

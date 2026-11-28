@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { GraphModel } from '../src/graph.ts'
-import { buildMstTimeline } from '../src/mst.ts'
+import type { GraphModel } from '../src/graph/model/graph.ts'
+import { buildMstTimeline } from '../src/mst/mst.ts'
 
 function graph(ids: string[], edges: [id: string, source: string, target: string, weight: number][]): GraphModel {
   return {

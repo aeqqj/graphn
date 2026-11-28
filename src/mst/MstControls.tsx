@@ -1,4 +1,4 @@
-import type { GraphNode } from './graph'
+import type { GraphNode } from '../graph/model/graph'
 import type { AlgorithmChoice, useMstSession } from './use-mst-session'
 
 type Props = {

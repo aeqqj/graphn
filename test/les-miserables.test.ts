@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { lesMiserablesGraph } from '../src/les-miserables.ts'
+import { lesMiserablesGraph } from '../src/graph/model/les-miserables.ts'
 
 test('Les Misérables preserves the 77 characters and 254 weighted co-occurrences', () => {
   const { nodes, edges } = lesMiserablesGraph

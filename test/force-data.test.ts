@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createForceData, sameTopology } from '../src/force-data.ts'
-import { addEdge, addNode, deleteNode, setEdgeWeight } from '../src/graph-editing.ts'
-import { demoGraph } from '../src/graph.ts'
+import { createForceData, sameTopology } from '../src/graph/rendering/force-data.ts'
+import { addEdge, addNode, deleteNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
+import { demoGraph } from '../src/graph/model/graph.ts'
 
 test('force-graph gets its own mutable nodes and links, not the weighted model', () => {
   const original = structuredClone(demoGraph)

@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import './creation.css';
+@import './graph/editor/creation.css';
 
 /* Latin WOFF2 subsets from Fontsource: IBM Plex Sans 5.2.8 and Mono 5.2.7. */
 @font-face {

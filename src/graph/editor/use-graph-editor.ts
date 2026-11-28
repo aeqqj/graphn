@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { GraphModel } from './graph'
-import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from './graph-editing'
-import type { GraphPoint, GraphSelection } from './GraphCanvas'
-import type { NodePlacement } from './force-data'
+import type { GraphModel } from '../model/graph'
+import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from '../model/graph-editing'
+import type { GraphPoint, GraphSelection } from '../rendering/GraphCanvas'
+import type { NodePlacement } from '../rendering/force-data'
 
 export type EditTool = 'add' | 'connect' | null
 

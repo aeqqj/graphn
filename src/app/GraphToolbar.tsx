@@ -1,8 +1,8 @@
-import { GraphRandomizer } from './GraphRandomizer'
-import type { EditTool } from './use-graph-editor'
-import type { RandomGraphOptions } from './random-graph'
-import SettingsPanel from './SettingsPanel'
-import type { GraphnSettings } from './settings'
+import { GraphRandomizer } from '../graph/editor/GraphRandomizer'
+import type { EditTool } from '../graph/editor/use-graph-editor'
+import type { RandomGraphOptions } from '../graph/model/random-graph'
+import SettingsPanel from '../settings/SettingsPanel'
+import type { GraphnSettings } from '../settings/settings'
 
 type Props = {
   is3D: boolean

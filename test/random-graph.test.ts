@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { generateRandomGraph } from '../src/random-graph.ts'
+import { generateRandomGraph } from '../src/graph/model/random-graph.ts'
 
 function seededRandom(seed: number): () => number {
   return () => {

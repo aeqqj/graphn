@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from '../src/graph-editing.ts'
-import { demoGraph } from '../src/graph.ts'
+import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
+import { demoGraph } from '../src/graph/model/graph.ts'
 
 test('adding nodes keeps existing IDs and assigns unique short labels', () => {
   const original = structuredClone(demoGraph)

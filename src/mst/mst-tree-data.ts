@@ -1,6 +1,6 @@
 import type { GraphData } from 'force-graph'
-import type { ForceLink, ForceNode } from './force-data'
-import type { GraphEdge, GraphNode } from './graph'
+import type { ForceLink, ForceNode } from '../graph/rendering/force-data'
+import type { GraphEdge, GraphNode } from '../graph/model/graph'
 
 export type TreeData = GraphData<ForceNode, ForceLink>
 export const TREE_LINK_LENGTH = 46

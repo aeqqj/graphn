@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from '../src/mst-highlights.ts'
+import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from '../src/graph/rendering/mst-highlights.ts'
 
 test('the canvases share MST edge colors and show candidate and rejection weights with weights off', () => {
   const highlights: MstHighlights = {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { karateClubGraph } from '../src/karate-club.ts'
+import { karateClubGraph } from '../src/graph/model/karate-club.ts'
 
 test('the Karate Club seed preserves the 34 members and 78 weighted ties', () => {
   const { nodes, edges } = karateClubGraph

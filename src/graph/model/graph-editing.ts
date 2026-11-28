@@ -1,5 +1,5 @@
 import type { GraphModel } from './graph'
-import { GROUP_COLORS } from './graph-colors.ts'
+import { GROUP_COLORS } from '../graph-colors.ts'
 
 function nodeLabel(index: number): string {
   let label = ''

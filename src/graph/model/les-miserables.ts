@@ -1,5 +1,5 @@
 import type { GraphModel } from './graph'
-import { GROUP_COLORS } from './graph-colors.ts'
+import { GROUP_COLORS } from '../graph-colors.ts'
 
 // Character co-occurrences from D. E. Knuth, The Stanford GraphBase (1993), pp. 74–87,
 // as tabulated in NetworkX 3.7:

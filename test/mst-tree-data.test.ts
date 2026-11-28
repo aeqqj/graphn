@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GROUP_COLORS } from '../src/graph-colors.ts'
-import type { GraphEdge } from '../src/graph.ts'
-import { TREE_LINK_LENGTH, updateTreeData, type TreeData } from '../src/mst-tree-data.ts'
+import { GROUP_COLORS } from '../src/graph/graph-colors.ts'
+import type { GraphEdge } from '../src/graph/model/graph.ts'
+import { TREE_LINK_LENGTH, updateTreeData, type TreeData } from '../src/mst/mst-tree-data.ts'
 
 const nodes = new Map(['a', 'b', 'c', 'd', 'e'].map((id) => [id, { id, label: id, group: '', accent: '' }]))
 const edge = (source: string, target: string): GraphEdge => ({ id: source + target, source, target, weight: 1 })

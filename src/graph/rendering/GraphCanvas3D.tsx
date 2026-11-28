@@ -3,9 +3,9 @@ import type { ForceGraph3DInstance } from '3d-force-graph'
 import { edgeWeightFont, nodeLabelFont } from './canvas-fonts'
 import { NODE_RADIUS, type GraphCanvasProps } from './GraphCanvas'
 import { createForceData, sameTopology, type ForceLink, type ForceNode } from './force-data'
-import type { GraphModel } from './graph'
+import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from './graph-colors'
+import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor } from './mst-highlights'
 
 type View = ForceGraph3DInstance<ForceNode, ForceLink>
