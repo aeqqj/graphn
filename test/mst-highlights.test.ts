@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from '../src/mst-highlights.ts'
+
+test('the canvases share MST edge colors and show candidate and rejection weights with weights off', () => {
+  const highlights: MstHighlights = {
+    acceptedEdgeIds: new Set(['ef']),
+    candidateEdgeId: 'bc',
+    rejectedEdgeId: 'ab',
+    startNodeId: null,
+  }
+
+  const presentation = (id: string) => [mstEdgeColor(highlights, id), isMstEdgeLabeled(highlights, id)]
+  assert.deepEqual(presentation('bc'), ['#f3be7c', true])
+  assert.deepEqual(presentation('ef'), ['#b4d4cf', false])
+  assert.deepEqual(presentation('ab'), ['#d8647e', true])
+  assert.deepEqual(presentation('ac'), [undefined, false])
+  assert.equal(mstEdgeColor(undefined, 'bc'), undefined)
+  assert.equal(isMstEdgeLabeled(undefined, 'bc'), false)
+})
