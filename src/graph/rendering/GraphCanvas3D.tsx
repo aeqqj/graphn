@@ -5,7 +5,7 @@ import { NODE_RADIUS, type GraphCanvasProps } from './GraphCanvas'
 import { createForceData, sameTopology, type ForceLink, type ForceNode } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, DIJKSTRA_PATH_COLOR, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_ACCEPTED_COLOR, MST_CANDIDATE_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { BACKGROUND, DIJKSTRA_PATH_COLOR, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_CANDIDATE_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor } from './mst-highlights'
 
 type View = ForceGraph3DInstance<ForceNode, ForceLink>
@@ -93,12 +93,12 @@ function createLabelRenderer(getView: () => View | undefined, getDisplay: () => 
       const m = camera.matrixWorldInverse.elements
       const focalLength = camera.projectionMatrix.elements[5] * height / 2
       const { showWeights, mstHighlights, labelFonts } = getDisplay()
-      const draw = (text: string, x: number, y: number, z: number, radius = 0, extraY = 0) => {
+      const draw = (text: string, x: number, y: number, z: number, radius = 0) => {
         // Screen projection alone would also draw points behind the camera.
         const depth = -(m[2] * x + m[6] * y + m[10] * z + m[14])
         if (!(depth >= camera.near && depth <= camera.far)) return
         const point = view.graph2ScreenCoords(x, y, z)
-        const labelY = point.y + (radius ? radius * focalLength / depth + 9 * labelFonts.nodeLabelScale : 0) + extraY
+        const labelY = point.y + (radius ? radius * focalLength / depth + 9 * labelFonts.nodeLabelScale : 0)
         ctx.strokeText(text, point.x, labelY)
         ctx.fillText(text, point.x, labelY)
       }
@@ -116,19 +116,6 @@ function createLabelRenderer(getView: () => View | undefined, getDisplay: () => 
       ctx.fillStyle = LABEL_COLOR
       ctx.font = nodeLabelFont(labelFonts)
       for (const { label, x, y, z } of nodes) draw(label, x, y, z ?? 0, NODE_RADIUS)
-
-      const distances = mstHighlights?.nodeDistances
-      if (distances) {
-        ctx.font = edgeWeightFont(labelFonts)
-        const offset = 13 * labelFonts.edgeWeightScale
-        for (const { id, x, y, z } of nodes) {
-          if (!(id in distances)) continue
-          const dist = distances[id]
-          ctx.fillStyle = mstHighlights.currentNodeId === id ? MST_CANDIDATE_COLOR
-            : mstHighlights.settledNodeIds?.has(id) ? MST_ACCEPTED_COLOR : LABEL_COLOR
-          draw(Number.isFinite(dist) ? String(dist) : '∞', x, y, z ?? 0, NODE_RADIUS, offset)
-        }
-      }
     },
   }
 }

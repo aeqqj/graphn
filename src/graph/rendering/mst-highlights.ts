@@ -8,8 +8,7 @@ export type MstHighlights = {
   pathEdgeIds?: ReadonlySet<string>
   currentNodeId?: string | null
   goalNodeId?: string | null
-  settledNodeIds?: ReadonlySet<string>
-  nodeDistances?: Readonly<Record<string, number>>
+  showEdgeWeights?: boolean
 }
 
 export function mstEdgeColor(highlights: MstHighlights | undefined, id: string) {
@@ -21,5 +20,8 @@ export function mstEdgeColor(highlights: MstHighlights | undefined, id: string) 
 }
 
 export function isMstEdgeLabeled(highlights: MstHighlights | undefined, id: string) {
-  return id === highlights?.candidateEdgeId || id === highlights?.rejectedEdgeId || Boolean(highlights?.pathEdgeIds?.has(id))
+  return Boolean(highlights?.showEdgeWeights)
+    || id === highlights?.candidateEdgeId
+    || id === highlights?.rejectedEdgeId
+    || Boolean(highlights?.pathEdgeIds?.has(id))
 }

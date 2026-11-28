@@ -19,4 +19,5 @@ test('the canvases share MST edge colors and show candidate and rejection weight
   assert.deepEqual(presentation('ac'), [undefined, false])
   assert.equal(mstEdgeColor(undefined, 'bc'), undefined)
   assert.equal(isMstEdgeLabeled(undefined, 'bc'), false)
+  assert.equal(isMstEdgeLabeled({ ...highlights, showEdgeWeights: true }, 'ac'), true)
 })

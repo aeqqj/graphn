@@ -78,6 +78,7 @@ export function useMstSession(graph: GraphModel, playbackSpeed: number) {
           goalNodeId: floydFrame.targetNodeId,
           currentNodeId: floydFrame.pivotNodeId,
           pathEdgeIds: floydFrame.viaPathEdgeIds.length ? new Set(floydFrame.viaPathEdgeIds) : undefined,
+          showEdgeWeights: true,
         }
       }
       const inspected = startNodeId !== null && goalNodeId !== null && floydEdgeLookup
@@ -91,6 +92,7 @@ export function useMstSession(graph: GraphModel, playbackSpeed: number) {
         goalNodeId,
         currentNodeId: floydFrame.pivotNodeId,
         pathEdgeIds: inspected?.edgeIds.length ? new Set(inspected.edgeIds) : undefined,
+        showEdgeWeights: true,
       }
     }
     if (isDijkstra) {
@@ -103,8 +105,7 @@ export function useMstSession(graph: GraphModel, playbackSpeed: number) {
         goalNodeId,
         currentNodeId: dijkstraFrame.currentNodeId,
         pathEdgeIds: dijkstraFrame.shortestPathEdgeIds.length ? new Set(dijkstraFrame.shortestPathEdgeIds) : undefined,
-        settledNodeIds: new Set(dijkstraFrame.settledNodeIds),
-        nodeDistances: dijkstraFrame.distances,
+        showEdgeWeights: true,
       }
     }
     return frame && {
