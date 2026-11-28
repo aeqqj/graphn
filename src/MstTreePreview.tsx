@@ -119,7 +119,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
         ctx.strokeStyle = BACKGROUND
         ctx.lineWidth = 2.5 / scale
         ctx.fillStyle = LABEL_COLOR
-        const y = node.y + radius + 7 * fontsRef.current.textScale / scale
+        const y = node.y + radius + 7 * fontsRef.current.nodeLabelScale / scale
         ctx.strokeText(node.label, node.x, y, 82 / scale)
         ctx.fillText(node.label, node.x, y, 82 / scale)
       }

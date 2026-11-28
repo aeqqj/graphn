@@ -98,7 +98,7 @@ function createLabelRenderer(getView: () => View | undefined, getDisplay: () => 
         const depth = -(m[2] * x + m[6] * y + m[10] * z + m[14])
         if (!(depth >= camera.near && depth <= camera.far)) return
         const point = view.graph2ScreenCoords(x, y, z)
-        const labelY = point.y + (radius ? radius * focalLength / depth + 9 * labelFonts.textScale : 0)
+        const labelY = point.y + (radius ? radius * focalLength / depth + 9 * labelFonts.nodeLabelScale : 0)
         ctx.strokeText(text, point.x, labelY)
         ctx.fillText(text, point.x, labelY)
       }

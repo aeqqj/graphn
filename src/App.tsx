@@ -50,8 +50,9 @@ function App() {
   const interfaceFonts = FONT_FAMILIES[settings.interfaceFont]
   const labelFonts = useMemo(() => ({
     ...FONT_FAMILIES[settings.labelFont],
-    textScale: settings.graphTextSize / 100,
-  }), [settings.labelFont, settings.graphTextSize])
+    nodeLabelScale: settings.nodeLabelSize / 100,
+    edgeWeightScale: settings.edgeWeightSize / 100,
+  }), [settings.labelFont, settings.nodeLabelSize, settings.edgeWeightSize])
   const uiStyle = {
     '--ui-font': interfaceFonts.text,
     '--ui-numbers': interfaceFonts.numbers,

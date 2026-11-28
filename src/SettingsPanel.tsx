@@ -32,6 +32,24 @@ function SettingSelect<T extends string | number>({ label, value, options, onCha
   )
 }
 
+function TextSizeSlider({ label, value, onChange }: {
+  label: string
+  value: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className="graphn-settings-field">
+      <span>{label}</span>
+      <span className="graphn-settings-range">
+        <input type="range" {...GRAPH_TEXT_SIZE_RANGE} step={1} value={value}
+          aria-valuetext={`${value}%`}
+          onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
+        <span aria-hidden="true">{value}%</span>
+      </span>
+    </label>
+  )
+}
+
 export default function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -61,15 +79,10 @@ export default function SettingsPanel({ settings, onChange }: SettingsPanelProps
             onChange={(interfaceFont) => onChange({ ...settings, interfaceFont })} />
           <SettingSelect label="Graph font" value={settings.labelFont} options={fontOptions}
             onChange={(labelFont) => onChange({ ...settings, labelFont })} />
-          <label className="graphn-settings-field">
-            <span>Graph text size</span>
-            <span className="graphn-settings-range">
-              <input type="range" {...GRAPH_TEXT_SIZE_RANGE} step={1} value={settings.graphTextSize}
-                aria-valuetext={`${settings.graphTextSize}%`}
-                onChange={(event) => onChange({ ...settings, graphTextSize: event.currentTarget.valueAsNumber })} />
-              <span aria-hidden="true">{settings.graphTextSize}%</span>
-            </span>
-          </label>
+          <TextSizeSlider label="Node label size" value={settings.nodeLabelSize}
+            onChange={(nodeLabelSize) => onChange({ ...settings, nodeLabelSize })} />
+          <TextSizeSlider label="Edge weight size" value={settings.edgeWeightSize}
+            onChange={(edgeWeightSize) => onChange({ ...settings, edgeWeightSize })} />
           <SettingSelect label="UI size" value={settings.uiScale} options={[[1, '100%'], [1.15, '115%'], [1.3, '130%']]}
             onChange={(uiScale) => onChange({ ...settings, uiScale })} />
           <SettingSelect label="Playback speed" value={settings.playbackSpeed} options={[[0.5, '0.5×'], [1, '1×'], [2, '2×']]}

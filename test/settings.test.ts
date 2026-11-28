@@ -18,11 +18,11 @@ test('preferences round-trip and default to the Plex Sans/Mono pair', (t) => {
     setItem: (key, value) => { storage.set(key, value) },
   } })
 
-  assert.deepEqual(loadSettings(), { interfaceFont: 'plex', labelFont: 'plex', graphTextSize: 100, uiScale: 1, playbackSpeed: 1 })
+  assert.deepEqual(loadSettings(), { interfaceFont: 'plex', labelFont: 'plex', nodeLabelSize: 100, edgeWeightSize: 100, uiScale: 1, playbackSpeed: 1 })
   assert.match(FONT_FAMILIES.plex.text, /IBM Plex Sans/)
   assert.match(FONT_FAMILIES.plex.numbers, /IBM Plex Mono/)
 
-  const settings: GraphnSettings = { interfaceFont: 'system', labelFont: 'mono', graphTextSize: 145, uiScale: 1.15, playbackSpeed: 0.5 }
+  const settings: GraphnSettings = { interfaceFont: 'system', labelFont: 'mono', nodeLabelSize: 145, edgeWeightSize: 85, uiScale: 1.15, playbackSpeed: 0.5 }
   saveSettings(settings)
   assert.deepEqual(loadSettings(), settings)
 })
@@ -38,19 +38,36 @@ test('invalid preferences fall back without dropping valid fields', (t) => {
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, interfaceFont: 'mono', playbackSpeed: 2 })
 })
 
-test('graph text size uses the default for older or invalid settings and accepts both range endpoints', (t) => {
+test('legacy graph text size fills both settings unless a valid individual size is present', (t) => {
+  let raw = JSON.stringify({ graphTextSize: 130, labelFont: 'system', uiScale: 1.3 })
+  mockWindow(t, { localStorage: { getItem: () => raw, setItem: (_, value) => { raw = value } } })
+
+  assert.deepEqual(loadSettings(), {
+    ...DEFAULT_SETTINGS, labelFont: 'system', uiScale: 1.3, nodeLabelSize: 130, edgeWeightSize: 130,
+  })
+
+  raw = JSON.stringify({ graphTextSize: 130, nodeLabelSize: 75, edgeWeightSize: '125' })
+  const migrated = loadSettings()
+  assert.deepEqual(migrated, { ...DEFAULT_SETTINGS, nodeLabelSize: 75, edgeWeightSize: 130 })
+  saveSettings(migrated)
+  assert.deepEqual(JSON.parse(raw), migrated)
+})
+
+test('text sizes independently validate integer percentages and accept both endpoints', (t) => {
   let raw = '{}'
   mockWindow(t, { localStorage: { getItem: () => raw, setItem: (_, value) => { raw = value } } })
 
-  raw = JSON.stringify({ labelFont: 'system', uiScale: 1.3 })
-  assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, labelFont: 'system', uiScale: 1.3 })
-  for (const graphTextSize of [74, 176, '125', 100.5, null]) {
-    raw = JSON.stringify({ interfaceFont: 'mono', graphTextSize })
-    assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, interfaceFont: 'mono' })
+  assert.deepEqual(loadSettings(), DEFAULT_SETTINGS)
+  for (const invalid of [74, 176, '125', 100.5, null]) {
+    raw = JSON.stringify({ graphTextSize: invalid, nodeLabelSize: invalid, edgeWeightSize: 175 })
+    assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, edgeWeightSize: 175 })
+    raw = JSON.stringify({ graphTextSize: invalid, nodeLabelSize: 175, edgeWeightSize: invalid })
+    assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, nodeLabelSize: 175 })
   }
-  for (const graphTextSize of [75, 175]) {
-    saveSettings({ ...DEFAULT_SETTINGS, graphTextSize })
-    assert.equal(loadSettings().graphTextSize, graphTextSize)
+  for (const [nodeLabelSize, edgeWeightSize] of [[75, 175], [175, 75]]) {
+    const preferences = { ...DEFAULT_SETTINGS, nodeLabelSize, edgeWeightSize }
+    saveSettings(preferences)
+    assert.deepEqual(loadSettings(), preferences)
   }
 })
 

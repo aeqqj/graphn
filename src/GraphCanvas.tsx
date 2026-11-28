@@ -191,7 +191,7 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
         const y = (source.y + target.y) / 2
         ctx.font = edgeWeightFont(fontsRef.current, scale)
         const width = ctx.measureText(String(link.weight)).width + 4 / scale
-        const height = 14 * fontsRef.current.textScale / scale
+        const height = 14 * fontsRef.current.edgeWeightScale / scale
         ctx.fillStyle = color
         ctx.fillRect(x - width / 2, y - height / 2, width, height)
       }

@@ -3,7 +3,8 @@ export type FontChoice = 'plex' | 'system' | 'mono'
 export type GraphnSettings = {
   interfaceFont: FontChoice
   labelFont: FontChoice
-  graphTextSize: number
+  nodeLabelSize: number
+  edgeWeightSize: number
   uiScale: 1 | 1.15 | 1.3
   playbackSpeed: 0.5 | 1 | 2
 }
@@ -13,7 +14,8 @@ export const GRAPH_TEXT_SIZE_RANGE = { min: 75, max: 175 } as const
 export const DEFAULT_SETTINGS: GraphnSettings = {
   interfaceFont: 'plex',
   labelFont: 'plex',
-  graphTextSize: 100,
+  nodeLabelSize: 100,
+  edgeWeightSize: 100,
   uiScale: 1,
   playbackSpeed: 1,
 }
@@ -34,16 +36,22 @@ function isFontChoice(value: unknown): value is FontChoice {
   return value === 'plex' || value === 'system' || value === 'mono'
 }
 
+function validTextSize(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) &&
+    value >= GRAPH_TEXT_SIZE_RANGE.min && value <= GRAPH_TEXT_SIZE_RANGE.max ? value : undefined
+}
+
 function validateSettings(value: unknown): GraphnSettings {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...DEFAULT_SETTINGS }
 
-  const { interfaceFont, labelFont, graphTextSize, uiScale, playbackSpeed } = value as Record<string, unknown>
+  const { interfaceFont, labelFont, graphTextSize, nodeLabelSize, edgeWeightSize, uiScale, playbackSpeed } =
+    value as Record<string, unknown>
+  const legacySize = validTextSize(graphTextSize)
   return {
     interfaceFont: isFontChoice(interfaceFont) ? interfaceFont : DEFAULT_SETTINGS.interfaceFont,
     labelFont: isFontChoice(labelFont) ? labelFont : DEFAULT_SETTINGS.labelFont,
-    graphTextSize: typeof graphTextSize === 'number' && Number.isInteger(graphTextSize) &&
-      graphTextSize >= GRAPH_TEXT_SIZE_RANGE.min && graphTextSize <= GRAPH_TEXT_SIZE_RANGE.max
-      ? graphTextSize : DEFAULT_SETTINGS.graphTextSize,
+    nodeLabelSize: validTextSize(nodeLabelSize) ?? legacySize ?? DEFAULT_SETTINGS.nodeLabelSize,
+    edgeWeightSize: validTextSize(edgeWeightSize) ?? legacySize ?? DEFAULT_SETTINGS.edgeWeightSize,
     uiScale: uiScale === 1 || uiScale === 1.15 || uiScale === 1.3 ? uiScale : DEFAULT_SETTINGS.uiScale,
     playbackSpeed: playbackSpeed === 0.5 || playbackSpeed === 1 || playbackSpeed === 2
       ? playbackSpeed : DEFAULT_SETTINGS.playbackSpeed,
