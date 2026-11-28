@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "latest",
+    "3d-force-graph": "^1.80.3",
+    "force-graph": "^1.52.1",
     "react": "latest",
     "react-dom": "latest",
     "tailwindcss": "latest"
