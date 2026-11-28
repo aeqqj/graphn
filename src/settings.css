@@ -1,0 +1,95 @@
+.graphn-settings {
+  inset: 0;
+  width: min(24rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--divider);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--ui-text);
+  pointer-events: auto;
+}
+
+.graphn-settings::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.graphn-settings h2 {
+  margin: 0 0 12px;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.graphn-settings-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.graphn-settings-field {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.graphn-settings select {
+  min-width: 0;
+  min-height: var(--control-size);
+  padding: 0 8px;
+  border: 1px solid var(--divider);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--overlay);
+  font: inherit;
+}
+
+.graphn-settings-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 8px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.graphn-settings-range input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-size);
+  accent-color: var(--iris);
+}
+
+.graphn-settings :is(select, input[type='range']):focus-visible {
+  outline: 1px solid var(--iris);
+  outline-offset: 2px;
+}
+
+.graphn-settings-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.graphn-settings .graphn-settings-done {
+  color: var(--text);
+}
+
+@media (max-width: 380px) {
+  .graphn-settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .graphn-settings-field {
+    gap: 4px;
+  }
+}
