@@ -1,0 +1,403 @@
+.graph-randomizer {
+  pointer-events: auto;
+}
+
+.randomize-button {
+  gap: 7px;
+  color: var(--text);
+}
+
+.graphn-modal {
+  width: min(420px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 20px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 20px 80px rgb(0 0 0 / 40%);
+  font: inherit;
+  font-size: var(--ui-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  margin: auto;
+}
+
+:is(.graphn-modal, .graphn-settings) {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transform-origin: center;
+  transition: opacity var(--duration-default) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out),
+    display var(--duration-slow) allow-discrete, overlay var(--duration-slow) allow-discrete;
+}
+
+:is(.graphn-modal, .graphn-settings)[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+:is(.graphn-modal, .graphn-settings)::backdrop {
+  background: rgb(0 0 0 / 65%);
+  opacity: 0;
+  transition: opacity var(--duration-default) var(--ease-out),
+    display var(--duration-slow) allow-discrete, overlay var(--duration-slow) allow-discrete;
+}
+
+:is(.graphn-modal, .graphn-settings)[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  :is(.graphn-modal, .graphn-settings)[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  :is(.graphn-modal, .graphn-settings)[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.creation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.creation-heading h2 {
+  margin: 0;
+  font-size: calc(18px * var(--ui-scale, 1));
+  font-weight: 500;
+}
+
+.creation-heading .tool-button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.randomizer-modal {
+  flex-direction: column;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.randomizer-modal[open] {
+  display: flex;
+}
+
+.randomizer-modal .creation-heading,
+.randomizer-actions {
+  flex: none;
+}
+
+.randomizer-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.randomizer-fields {
+  min-height: 0;
+  margin-inline: -4px;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.randomizer-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.randomizer-section {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.randomizer-section legend {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.segmented-control {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 8px;
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  background: var(--overlay);
+}
+
+.segmented-control label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+
+.segmented-control input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.segmented-control span {
+  display: block;
+  padding: 5px;
+  text-align: center;
+  color: var(--subtle);
+  border-radius: 2px;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.segmented-control input:checked + span {
+  color: var(--text);
+  background: var(--control-active);
+}
+
+.segmented-control input:focus-visible + span {
+  outline: 1px solid var(--iris);
+}
+
+.range-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.distribution-field {
+  margin-top: 8px;
+}
+
+.randomizer-field {
+  display: grid;
+  gap: 4px;
+  color: var(--subtle);
+}
+
+.randomizer-field > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.randomizer-field output {
+  color: var(--text);
+  font-family: var(--ui-numbers);
+}
+
+.randomizer-field input {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--iris);
+}
+
+.node-creation-fields {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.node-preview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--iris);
+  border-radius: 50%;
+  color: var(--iris);
+  background: var(--overlay);
+  font-size: var(--ui-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.creation-field {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  color: var(--subtle);
+  font-size: var(--ui-caption);
+}
+
+.creation-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-size);
+  padding: 0 9px;
+  border: 1px solid var(--divider);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--overlay);
+  font: inherit;
+  font-size: var(--ui-text);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.creation-field :is(input, select):hover {
+  border-color: var(--subtle);
+}
+
+.graphn-modal :is(input, select):focus-visible {
+  outline: 1px solid var(--iris);
+  outline-offset: 2px;
+}
+
+.creation-hint {
+  margin: 12px 0;
+  color: var(--subtle);
+  font-size: var(--ui-caption);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.randomizer-actions .creation-hint {
+  margin: 0;
+}
+
+.connection-endpoints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.endpoint-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--divider);
+  border-radius: 50%;
+  font-size: 11px;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.step-dot[data-complete='true'] {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.connection-arrow {
+  display: grid;
+  place-items: center;
+  height: var(--control-size);
+  color: var(--subtle);
+}
+
+.creation-actions,
+.modal-actions {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.modal-actions {
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+
+.creation-actions .connection-weight {
+  flex: 1 1 70px;
+}
+
+.tool-button.primary-button {
+  padding-inline: 12px;
+  color: var(--text);
+  background: var(--control-active);
+  border: 1px solid var(--divider);
+}
+
+.primary-button:disabled,
+.tool-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.connection-form .creation-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.creation-modal .delete-button {
+  margin-top: 10px;
+}
+
+.creation-modal .editor-error {
+  margin: 10px 0 0;
+  font-size: var(--ui-caption);
+  line-height: 1.4;
+}
+
+.placement-prompt {
+  padding: 8px 12px;
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  background: var(--surface);
+  pointer-events: auto;
+}
+
+@media (max-width: 760px) {
+  .graphn-modal {
+    width: min(420px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+
+  .graphn-modal .modal-close {
+    width: 40px;
+    height: 40px;
+    margin: -6px -6px 0 0;
+  }
+
+  .graphn-modal :is(.creation-field input, .creation-field select),
+  .graphn-settings select {
+    font-size: 16px;
+  }
+
+  .graphn-modal .tool-button.primary-button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.graphn-modal, .graphn-settings),
+  :is(.graphn-modal, .graphn-settings)[open] {
+    transform: none;
+  }
+
+  @starting-style {
+    :is(.graphn-modal, .graphn-settings)[open] {
+      transform: none;
+    }
+  }
+}

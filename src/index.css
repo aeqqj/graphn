@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './creation.css';
 
 /* Latin WOFF2 subsets from Fontsource: IBM Plex Sans 5.2.8 and Mono 5.2.7. */
 @font-face {
@@ -304,6 +305,7 @@ button {
 }
 
 .editor-row {
+  animation: control-enter var(--duration-default) var(--ease-out);
   width: fit-content;
   max-width: 100%;
   margin-block-start: 5px;
@@ -1071,10 +1073,6 @@ button {
 }
 
 @media (max-width: 560px) {
-  .toolbar .preset-select {
-    width: clamp(110px, 37vw, 11rem);
-  }
-
   .toolbar {
     column-gap: 6px;
   }
