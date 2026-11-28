@@ -31,8 +31,9 @@ test('Prim compares all edges against the frontier at selection, including on th
   assert.deepEqual(statuses(getMstComparison(model, 'prim', frames, 3)), [
     ['de', 'unreached'], ['bc', 'current'], ['ab', 'accepted'], ['ac', 'eligible'],
   ])
+  assert.equal(frames[5].phase, 'start-component')
   assert.deepEqual(statuses(getMstComparison(model, 'prim', frames, 5)), [
-    ['de', 'unreached'], ['bc', 'accepted'], ['ab', 'accepted'], ['ac', 'in-tree'],
+    ['de', 'eligible'], ['bc', 'accepted'], ['ab', 'accepted'], ['ac', 'in-tree'],
   ])
 })
 

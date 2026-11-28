@@ -7,9 +7,8 @@ import { demoGraph, type GraphModel } from './graph'
 import { karateClubGraph } from './karate-club'
 import { lesMiserablesGraph } from './les-miserables'
 import { MstDetails, MstInspector } from './MstInspector'
-import { buildMstTimeline, type MstAlgorithm } from './mst'
-import type { MstHighlights } from './mst-highlights'
-import { buildMstPlayback } from './mst-playback'
+import { MstControls } from './MstControls'
+import { useMstSession } from './use-mst-session'
 import SettingsPanel from './SettingsPanel'
 import { FONT_FAMILIES, loadSettings, saveSettings, type GraphnSettings } from './settings'
 
@@ -61,53 +60,13 @@ function App() {
   const [preset, setPreset] = useState<Preset>('sample')
   const [edits, setEdits] = useState<Partial<Record<Preset, GraphModel>>>({})
   const graph = edits[preset] ?? presets[preset].graph
-  const [algorithm, setAlgorithm] = useState<MstAlgorithm | 'explore'>('explore')
-  const [startNodeId, setStartNodeId] = useState<string | null>(null)
-  const [mstIndex, setMstIndex] = useState(0)
-  const [playing, setPlaying] = useState(false)
   const [treeOpen, setTreeOpen] = useState(true)
-  const [previewRun, setPreviewRun] = useState(0)
-  const moveMst = (index: number) => { setPlaying(false); setMstIndex(index) }
-  const restartMst = () => { moveMst(0); setPreviewRun((run) => run + 1) }
-  const changeStart = (id: string | null) => { restartMst(); setStartNodeId(id) }
+  const mst = useMstSession(graph, settings.playbackSpeed)
+  const { algorithm, startNodeId, frames, frameIndex, playing, previewRun, primComparison, mstHighlights, changeStart } = mst
   const setGraph = (next: GraphModel) => {
     changeStart(null)
     setEdits((current) => ({ ...current, [preset]: next }))
   }
-  const frames = useMemo(() => algorithm !== 'explore' && graph.nodes.length ? buildMstTimeline(graph, algorithm, startNodeId ?? undefined) : [],
-    [graph, algorithm, startNodeId])
-  const playback = useMemo(() => buildMstPlayback(frames), [frames])
-  const lastIndex = playback.length - 1
-  const { frameIndex, primComparison } = playback[mstIndex] ?? { frameIndex: 0 }
-  const frame = frames[frameIndex]
-  const nextStep = playback[mstIndex + 1]
-  const nextPhase = nextStep && frames[nextStep.frameIndex]?.phase
-  let forwardLabel = 'Step'
-  if (algorithm === 'prim') {
-    if (nextStep?.primComparison) forwardLabel = 'Check next edge'
-    else if (nextPhase === 'consider') forwardLabel = 'Show winner'
-    else if (nextPhase === 'accept') forwardLabel = 'Add edge'
-    else if (nextPhase === 'done') forwardLabel = 'Finish'
-  }
-  const candidateId = frame?.phase === 'consider' ? primComparison?.edgeId ?? frame.edgeId : null
-  const mstHighlights = useMemo<MstHighlights | undefined>(() => frame && ({
-    acceptedEdgeIds: new Set(frame.acceptedEdgeIds),
-    candidateEdgeId: candidateId,
-    rejectedEdgeId: frame.phase === 'reject' ? frame.edgeId : null,
-    startNodeId,
-  }), [frame, candidateId, startNodeId])
-
-  useEffect(() => {
-    if (!playing || mstIndex >= lastIndex) return
-    const delay = primComparison ? 120
-      : frame?.phase === 'consider' ? (frame.primComparisons?.length ? 250 : 650)
-      : frame?.phase === 'reject' ? 350 : 500
-    const timer = window.setTimeout(() => {
-      setMstIndex(mstIndex + 1)
-      if (mstIndex + 1 === lastIndex) setPlaying(false)
-    }, delay / settings.playbackSpeed)
-    return () => window.clearTimeout(timer)
-  }, [playing, mstIndex, lastIndex, frame, primComparison, settings.playbackSpeed])
 
   const [is3D, setIs3D] = useState(false)
   const [viewMessage, setViewMessage] = useState('')
@@ -320,50 +279,14 @@ function App() {
         </div>
       )}
       </div>
-      <div className="algorithm-strip" role="group" aria-label="Algorithm controls">
-        <div className="algorithm-setup">
-          <div className="algorithm-field">
-            <label htmlFor="algorithm-select">Algorithm</label>
-            <select id="algorithm-select" className="preset-select" value={algorithm} onChange={(event) => {
-              const next = event.target.value as typeof algorithm
-              changeStart(null)
-              setAlgorithm(next)
-              if (algorithm === 'explore') setTreeOpen(true)
-              if (next !== 'explore') chooseTool(null)
-            }}>
-              <option value="explore">Explore</option>
-              <option value="kruskal">Kruskal</option>
-              <option value="prim">Prim</option>
-            </select>
-          </div>
-          {algorithm === 'prim' && graph.nodes.length > 0 && (
-            <div className="algorithm-field mst-start">
-              <label htmlFor="prim-start">Start node</label>
-              <select id="prim-start" className="preset-select" value={startNodeId ?? ''} onChange={(event) => {
-                changeStart(event.target.value || null)
-                chooseTool(null)
-              }}>
-                <option value="">Choose a node</option>
-                {graph.nodes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-        {algorithm !== 'explore' && (<>
-          <div className="mst-playback" role="group" aria-label="MST playback">
-            <button className="tool-button label-button" type="button" disabled={mstIndex === 0} onClick={() => moveMst(mstIndex - 1)}>Back</button>
-            <button className={`tool-button label-button${algorithm === 'prim' ? ' mst-prim-forward' : ''}`} type="button"
-              disabled={mstIndex >= lastIndex} onClick={() => moveMst(mstIndex + 1)}>{forwardLabel}</button>
-            <button className="tool-button label-button mst-play" type="button" data-playing={playing}
-              disabled={mstIndex >= lastIndex} onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
-            <button className="tool-button label-button" type="button" disabled={!playing && mstIndex === 0} onClick={restartMst}>Restart</button>
-          </div>
-          <button className="tool-button label-button mst-toggle" type="button" aria-expanded={treeOpen}
-            aria-controls="mst-inspector" onClick={() => setTreeOpen(!treeOpen)}>
-            {treeOpen ? 'Hide tree' : 'Show tree'}
-          </button>
-        </>)}
-      </div>
+      <MstControls nodes={graph.nodes} session={mst} treeOpen={treeOpen} onAlgorithmChange={(next) => {
+        mst.changeAlgorithm(next)
+        if (algorithm === 'explore') setTreeOpen(true)
+        if (next !== 'explore') chooseTool(null)
+      }} onStartChange={(id) => {
+        changeStart(id)
+        chooseTool(null)
+      }} toggleTree={() => setTreeOpen(!treeOpen)} />
     </main>
   )
 }

@@ -12,14 +12,17 @@ const APPEAR_MS = 180
 const BASE_ZOOM = 1.05
 type TreeView = ForceGraph<ForceNode, ForceLink>
 
-export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: {
+export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootIds, labelFonts }: {
   graph: GraphModel
   acceptedIds: readonly string[]
   startNodeId: string | null
+  componentRootIds?: readonly string[]
   labelFonts: CanvasFonts
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const updateRef = useRef<(edges: GraphModel['edges']) => void>(null)
+  const rootsRef = useRef<readonly string[]>([])
+  rootsRef.current = componentRootIds ?? (startNodeId === null ? [] : [startNodeId])
   const fontsRef = useRef(labelFonts)
   const redrawRef = useRef<(() => void) | null>(null)
   fontsRef.current = labelFonts
@@ -29,6 +32,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: 
   const start = startNodeId === null ? undefined : nodes.get(startNodeId)?.label
   const description = [
     start === undefined ? null : `Start node: ${start}.`,
+    componentRootIds && componentRootIds.length > 1 ? `Component roots: ${componentRootIds.map((id) => nodes.get(id)?.label).join(', ')}.` : null,
     edges.length ? 'Accepted edges: ' + edges.map(({ source, target }) =>
       `${nodes.get(source)?.label}–${nodes.get(target)?.label}`).join(', ') : 'No accepted edges yet.',
   ].filter(Boolean).join(' ')
@@ -93,7 +97,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: 
       return 1 - remaining ** 2
     }
     const drawNode = (node: ForceNode, ctx: CanvasRenderingContext2D, scale: number) => {
-      const root = node.id === startNodeId
+      const root = rootsRef.current.includes(node.id)
       const radius = (root ? 5 : count > 45 ? 2.5 : 3.75) / scale
       ctx.save()
       ctx.globalAlpha = opacity(node)
@@ -174,7 +178,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: 
 
     updateRef.current = (acceptedEdges) => {
       const previous = view.graphData()
-      const next = updateTreeData(nodes, acceptedEdges, startNodeId, previous)
+      const next = updateTreeData(nodes, acceptedEdges, startNodeId, previous, rootsRef.current)
       const animateNew = initialized && !motion.matches
       initialized = true
       if (next === previous) return
@@ -191,7 +195,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: 
         revealUntil = start + APPEAR_MS
       }
       view.autoPauseRedraw(!reveals.size)
-      fitWhenSettled = !!addedLinks.length
+      fitWhenSettled = !!(addedLinks.length || addedNodes.length)
       if (!next.nodes.length) resetCamera = true
       view.graphData(next)
       if (addedNodes.length) scheduleFit()
@@ -216,7 +220,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, labelFonts }: 
     })
   }, [labelFonts, nodes, startNodeId])
 
-  useEffect(() => { updateRef.current?.(edges) }, [edges, nodes, startNodeId])
+  useEffect(() => { updateRef.current?.(edges) }, [edges, nodes, startNodeId, componentRootIds])
 
   return (
     <div className="mst-tree" role="img" aria-label={description}>

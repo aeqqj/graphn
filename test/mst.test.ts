@@ -14,11 +14,11 @@ const triangle = graph(['c', 'a', 'b'], [
   ['ac', 'a', 'c', 3], ['bc', 'b', 'c', 0], ['ab', 'a', 'b', -2],
 ])
 
-test('Kruskal considers edges in weight order and rejects a cycle without updating the forest', () => {
+test('Kruskal stops immediately after accepting the final tree edge', () => {
   const frames = buildMstTimeline(triangle, 'kruskal')
   assert.deepEqual(frames.map(({ phase, edgeId }) => [phase, edgeId]), [
     ['ready', null], ['consider', 'ab'], ['accept', 'ab'],
-    ['consider', 'bc'], ['accept', 'bc'], ['consider', 'ac'], ['reject', 'ac'], ['done', null],
+    ['consider', 'bc'], ['accept', 'bc'], ['done', null],
   ])
   assert.deepEqual(frames[0], {
     phase: 'ready', edgeId: null, acceptedEdgeIds: [], totalWeight: 0,
@@ -27,11 +27,21 @@ test('Kruskal considers edges in weight order and rejects a cycle without updati
   assert.deepEqual(frames[2].components, [['a', 'b'], ['c']])
   assert.deepEqual(frames[3].acceptedEdgeIds, ['ab'])
   assert.ok(frames.every((frame) => !('primComparisons' in frame)))
-  assert.deepEqual(frames[6], { ...frames[5], phase: 'reject' })
-  assert.deepEqual(frames[7], {
+  assert.deepEqual(frames[5], {
     phase: 'done', edgeId: null, acceptedEdgeIds: ['ab', 'bc'], totalWeight: -2,
     components: [['a', 'b', 'c']], visitedNodeIds: [], frontierNodeIds: [],
   })
+})
+
+test('Kruskal still rejects cycles encountered before the tree is complete', () => {
+  const model = graph(['a', 'b', 'c', 'd'], [
+    ['ab', 'a', 'b', 1], ['bc', 'b', 'c', 2], ['ac', 'a', 'c', 3], ['cd', 'c', 'd', 4],
+  ])
+  const frames = buildMstTimeline(model, 'kruskal')
+  const rejected = frames.findIndex(({ phase }) => phase === 'reject')
+  assert.deepEqual(frames[rejected], { ...frames[rejected - 1], phase: 'reject' })
+  assert.equal(frames[rejected].edgeId, 'ac')
+  assert.deepEqual(frames.at(-1)?.acceptedEdgeIds, ['ab', 'bc', 'cd'])
 })
 
 test('Prim scans crossing edges in input order and snapshots the unvisited frontier', () => {
@@ -52,15 +62,15 @@ test('Prim scans crossing edges in input order and snapshots the unvisited front
   assert.ok(frames.every((frame) => ('primComparisons' in frame) === (frame.phase === 'consider')))
   assert.deepEqual(frames[2], {
     phase: 'accept', edgeId: 'bc', acceptedEdgeIds: ['bc'], totalWeight: 0,
-    components: [['a'], ['b', 'c']], visitedNodeIds: ['b', 'c'], frontierNodeIds: ['a'],
+    components: [['a'], ['b', 'c']], visitedNodeIds: ['b', 'c'], frontierNodeIds: ['a'], componentRootIds: ['c'],
   })
   assert.deepEqual(frames[5], {
     phase: 'done', edgeId: null, acceptedEdgeIds: ['bc', 'ab'], totalWeight: -2,
-    components: [['a', 'b', 'c']], visitedNodeIds: ['a', 'b', 'c'], frontierNodeIds: [],
+    components: [['a', 'b', 'c']], visitedNodeIds: ['a', 'b', 'c'], frontierNodeIds: [], componentRootIds: ['c'],
   })
 })
 
-test('Kruskal spans disconnected components; Prim stops at its chosen component', () => {
+test('both algorithms span disconnected graphs; Prim explicitly starts each component', () => {
   const disconnected = graph(['e', 'd', 'c', 'b', 'a'], [
     ['ab', 'a', 'b', 3], ['cd', 'c', 'd', -1],
   ])
@@ -69,16 +79,26 @@ test('Kruskal spans disconnected components; Prim stops at its chosen component'
   assert.deepEqual(kruskal?.components, [['a', 'b'], ['c', 'd'], ['e']])
   assert.equal(kruskal?.totalWeight, 2)
 
-  const prim = buildMstTimeline(disconnected, 'prim', 'b').at(-1)
-  assert.deepEqual(prim?.acceptedEdgeIds, ['ab'])
-  assert.deepEqual(prim?.components, [['a', 'b'], ['c'], ['d'], ['e']])
-  assert.deepEqual(prim?.visitedNodeIds, ['a', 'b'])
-  assert.deepEqual(prim?.frontierNodeIds, [])
-
-  const isolated = buildMstTimeline(disconnected, 'prim', 'e')
-  assert.deepEqual(isolated.map(({ phase }) => phase), ['ready', 'done'])
-  assert.deepEqual(isolated[1].visitedNodeIds, ['e'])
-  assert.deepEqual(isolated[1].components, [['a'], ['b'], ['c'], ['d'], ['e']])
+  for (const startId of ['b', 'e']) {
+    const frames = buildMstTimeline(disconnected, 'prim', startId)
+    const prim = frames.at(-1)!
+    assert.equal(prim.totalWeight, kruskal?.totalWeight)
+    assert.deepEqual(prim.acceptedEdgeIds, ['ab', 'cd'])
+    assert.deepEqual(prim.components, kruskal?.components)
+    assert.deepEqual(prim.visitedNodeIds, ['a', 'b', 'c', 'd', 'e'])
+    assert.deepEqual(prim.frontierNodeIds, [])
+    assert.deepEqual(prim.componentRootIds, startId === 'b' ? ['b', 'c', 'e'] : ['e', 'a', 'c'])
+    const restarts = frames.filter(({ phase }) => phase === 'start-component')
+    assert.equal(restarts.length, 2)
+    for (const restart of restarts) {
+      const before = frames[frames.indexOf(restart) - 1]
+      assert.equal(restart.edgeId, null)
+      assert.deepEqual(restart.acceptedEdgeIds, before.acceptedEdgeIds)
+      assert.equal(restart.totalWeight, before.totalWeight)
+      assert.equal(restart.visitedNodeIds.length, before.visitedNodeIds.length + 1)
+    }
+    assert.deepEqual(frames[0].componentRootIds, [startId])
+  }
   assert.deepEqual(buildMstTimeline(disconnected, 'prim'), [])
   assert.deepEqual(buildMstTimeline(disconnected, 'prim', 'missing'), [])
 })
@@ -113,4 +133,16 @@ test('both algorithms break equal-weight ties by edge ID without mutating the gr
     assert.deepEqual(frames[2].components, [['a', 'c'], ['b']])
   }
   assert.deepEqual(tied, original)
+})
+
+test('edgeless graphs visit every isolated node without adding edges', () => {
+  const model = graph(['c', 'a', 'b'], [])
+  const frames = buildMstTimeline(model, 'prim', 'c')
+  assert.deepEqual(frames.map(({ phase }) => phase), ['ready', 'start-component', 'start-component', 'done'])
+  assert.deepEqual(frames.at(-1)?.componentRootIds, ['c', 'a', 'b'])
+  assert.deepEqual(frames.at(-1)?.visitedNodeIds, ['a', 'b', 'c'])
+  assert.ok(frames.every(({ totalWeight, acceptedEdgeIds }) => totalWeight === 0 && !acceptedEdgeIds.length))
+  for (const algorithm of ['kruskal', 'prim'] as const) {
+    assert.deepEqual(buildMstTimeline(graph(['a'], []), algorithm, 'a').map(({ phase }) => phase), ['ready', 'done'])
+  }
 })

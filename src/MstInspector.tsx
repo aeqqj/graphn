@@ -58,12 +58,11 @@ export function MstInspector({ graph, algorithm, startNodeId, frames, index, pla
   } else if (current) {
     headline = algorithm === 'prim' ? `${decision} · ${weightedEdgeLabel(current)}`
       : `${decision} ${edgeLabel(current.source, current.target)} · ${current.weight}${phase === 'reject' ? ' (cycle)' : ''}`
+  } else if (phase === 'start-component') {
+    const rootId = frame.componentRootIds?.at(-1)
+    headline = `New component · start at ${rootId === undefined ? '—' : nodeLabel(rootId)}`
   } else if (phase === 'done') {
-    if (algorithm === 'prim' && frame.visitedNodeIds.length < graph.nodes.length) {
-      headline = 'Start component complete'
-    } else {
-      headline = frame.components.length > 1 ? 'Forest complete' : 'Tree complete'
-    }
+    headline = frame.components.length > 1 ? 'Forest complete' : 'Tree complete'
   }
 
   const visited = frame?.visitedNodeIds.length ?? 0
@@ -74,7 +73,7 @@ export function MstInspector({ graph, algorithm, startNodeId, frames, index, pla
 
   return (
     <>
-      {frame ? <MstTreePreview key={previewRun} graph={graph} acceptedIds={frame.acceptedEdgeIds} startNodeId={startNodeId} labelFonts={labelFonts} />
+      {frame ? <MstTreePreview key={previewRun} graph={graph} acceptedIds={frame.acceptedEdgeIds} startNodeId={startNodeId} componentRootIds={frame.componentRootIds} labelFonts={labelFonts} />
         : <div className="mst-tree" aria-hidden="true" />}
       <div className="mst-caption" role="status" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
         <p className="mst-decision" data-phase={phase}>{headline}</p>

@@ -57,3 +57,17 @@ test('Kruskal starts separate trees and merges without replacing existing nodes'
   assert.deepEqual(back.nodes, first.nodes)
   assert.equal(back.links.length, 1)
 })
+
+test('Prim preview retains isolated component roots and removes them when stepping back', () => {
+  const ab = edge('a', 'b')
+  const first = updateTreeData(nodes, [ab], 'a', empty, ['a'])
+  const isolated = updateTreeData(nodes, [ab], 'a', first, ['a', 'c'])
+  const forest = updateTreeData(nodes, [ab], 'a', isolated, ['a', 'c', 'd'])
+  assert.deepEqual(forest.nodes.map(({ id }) => id).sort(), ['a', 'b', 'c', 'd'])
+  assert.equal(forest.links.length, 1)
+  assert.equal(forest.nodes.find(({ id }) => id === 'c'), isolated.nodes.find(({ id }) => id === 'c'))
+  assert.equal(updateTreeData(nodes, [ab], 'a', forest, ['a', 'c', 'd']), forest)
+  const back = updateTreeData(nodes, [ab], 'a', forest, ['a'])
+  assert.deepEqual(back.nodes, first.nodes)
+  assert.equal(back.links.length, 1)
+})

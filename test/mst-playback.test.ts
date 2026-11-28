@@ -27,3 +27,15 @@ test('Kruskal keeps one playback position per engine frame', () => {
   assert.deepEqual(buildMstPlayback(frames), frames.map((_, frameIndex) => ({ frameIndex })))
   assert.deepEqual(buildMstPlayback([]), [])
 })
+
+test('Prim component restarts are explicit playback steps without a candidate or added edge', () => {
+  const graph = { ...demoGraph, edges: [] }
+  const frames = buildMstTimeline(graph, 'prim', graph.nodes[0].id)
+  const playback = buildMstPlayback(frames)
+  assert.equal(playback.length, graph.nodes.length + 1)
+  for (const step of playback.filter(({ frameIndex }) => frames[frameIndex].phase === 'start-component')) {
+    assert.equal(step.primComparison, undefined)
+    assert.equal(frames[step.frameIndex].edgeId, null)
+    assert.deepEqual(frames[step.frameIndex].acceptedEdgeIds, [])
+  }
+})
