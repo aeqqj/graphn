@@ -1,437 +1,340 @@
 import { useEffect, useRef, useState } from 'react'
+import ForceGraph from 'force-graph'
+import { edgeWeightFont, loadCanvasFonts, nodeLabelFont, type CanvasFonts } from './canvas-fonts'
+import { configure2DPhysics } from './force-2d'
+import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
 import type { GraphModel } from './graph'
-import { createLayout, LAYOUT_STEP, tickLayout, type LayoutNode, type LayoutState } from './layout'
-import { createRebound, reboundPosition, REBOUND_DURATION_MS, type Rebound } from './rebound'
+import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
+import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from './graph-colors'
+import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from './mst-highlights'
 
-type Point = { x: number; y: number }
-type View = { x: number; y: number; zoom: number }
-type NodeDrag = {
-  mode: 'drag'
-  id: string
-  start: Point
-  point: Point
-  origin: Point
-  offset: Point
-  moved: boolean
-  motion?: { direction: Point; time: number }
-}
-type Pointer = { pointerId: number } & (NodeDrag | { mode: 'pan'; point: Point })
+export type GraphPoint = { x: number; y: number; z?: number }
+export type GraphSelection = { kind: 'node' | 'edge'; id: string } | null
 
-type GraphCanvasProps = {
+export type GraphCanvasProps = {
   graph: GraphModel
+  placement: NodePlacement | null
+  selection: GraphSelection
+  editing: boolean
+  mstHighlights?: MstHighlights
   paused: boolean
   showWeights: boolean
+  labelFonts: CanvasFonts
   resetSignal: number
   fitSignal: number
-  onSelectionChange: (nodeId: string | null) => void
+  onPick: (selection: GraphSelection, point: GraphPoint) => void
+  onDragNode: (id: string) => void
 }
 
-const NODE_RADIUS = 8
-const DRAG_THRESHOLD = 4 // CSS pixels, regardless of zoom.
-const RECENT_MOTION_MS = 90
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-const MIN_ZOOM = 0.35
-const MAX_ZOOM = 2.4
-const BACKGROUND = '#101010'
-const MAX_LAYOUT_STEPS_PER_FRAME = 6
-const LABEL_COLOR = '#ffffff'
-const EDGE_COLOR = 'rgba(255, 255, 255, 0.62)'
-const SELECTED_EDGE_COLOR = '#f6fa70'
+export const NODE_RADIUS = 8
+type GraphView = ForceGraph<ForceNode, ForceLink>
+type Camera = GraphPoint & { zoom: number }
 
-export function GraphCanvas({
-  graph,
-  paused,
-  showWeights,
-  resetSignal,
-  fitSignal,
-  onSelectionChange,
-}: GraphCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const requestDrawRef = useRef<(() => void) | null>(null)
-  const layoutRef = useRef<LayoutState>(new Map())
-  const reboundsRef = useRef(new Map<string, Rebound>())
-  const layoutAwakeRef = useRef(false)
-  const viewRef = useRef<View>({ x: 0, y: 0, zoom: 1 })
-  const sizeRef = useRef({ width: 0, height: 0, dpr: 1 })
+function fitView(view: GraphView) {
+  if (!view.width() || !view.height()) return
+  view.zoomToFit(0, Math.min(65, view.width() / 6, view.height() / 6))
+  if (view.zoom() > 1.35) view.zoom(1.35)
+}
+
+export function GraphCanvas({ graph, placement, selection, editing, mstHighlights, paused, showWeights, labelFonts, resetSignal, fitSignal, onPick, onDragNode }: GraphCanvasProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<GraphView | null>(null)
+  const pendingView = useRef<'fit' | Camera | null>(null)
+  const loaded = useRef<{ graph: GraphModel; resetSignal: number } | null>(null)
+  const selected = useRef(selection)
+  const mst = useRef(mstHighlights)
+  const callbacks = useRef({ onPick, onDragNode })
   const pausedRef = useRef(paused)
-  const showWeightsRef = useRef(showWeights)
-  const selectedRef = useRef<string | null>(null)
-  const hoveredRef = useRef<string | null>(null)
-  const pointerRef = useRef<Pointer | null>(null)
-  const [hoveredNode, setHoveredNode] = useState<string | null>(null)
+  const weightsRef = useRef(showWeights)
+  const fontsRef = useRef(labelFonts)
+  const syncPauseRef = useRef<(() => void) | null>(null)
+  const redrawRef = useRef<(() => void) | null>(null)
+  const highlightProgress = useRef(1)
+  const [hovered, setHovered] = useState<string | null>(null)
 
+  selected.current = selection
+  mst.current = mstHighlights
+  callbacks.current = { onPick, onDragNode }
   pausedRef.current = paused
-  showWeightsRef.current = showWeights
+  weightsRef.current = showWeights
+  fontsRef.current = labelFonts
 
-  const screenToWorld = (point: Point): Point => {
-    const { width, height } = sizeRef.current
-    const view = viewRef.current
-    return {
-      x: view.x + (point.x - width / 2) / view.zoom,
-      y: view.y + (point.y - height / 2) / view.zoom,
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const view = new ForceGraph<ForceNode, ForceLink>(host)
+    viewRef.current = view
+    const nodeHover = createHoverTransition<ForceNode>(() => redraw())
+    const edgeHover = createHoverTransition<ForceLink>(() => redraw())
+    let fitFrame = 0
+
+    const isSelected = (kind: 'node' | 'edge', id: string) => selected.current?.kind === kind && selected.current.id === id
+    const pick = (hit: GraphSelection, event: MouseEvent) => {
+      const bounds = host.getBoundingClientRect()
+      callbacks.current.onPick(hit, view.screen2GraphCoords(event.clientX - bounds.left, event.clientY - bounds.top))
     }
-  }
-
-  const worldToScreen = (point: Point): Point => {
-    const { width, height } = sizeRef.current
-    const view = viewRef.current
-    return {
-      x: width / 2 + (point.x - view.x) * view.zoom,
-      y: height / 2 + (point.y - view.y) * view.zoom,
-    }
-  }
-
-  const fitView = () => {
-    const { width, height } = sizeRef.current
-    const nodes = [...layoutRef.current.values()]
-    if (!width || !height || !nodes.length) return
-    const minX = Math.min(...nodes.map((node) => node.x))
-    const maxX = Math.max(...nodes.map((node) => node.x))
-    const minY = Math.min(...nodes.map((node) => node.y))
-    const maxY = Math.max(...nodes.map((node) => node.y))
-    const graphWidth = Math.max(maxX - minX + 140, 280)
-    const graphHeight = Math.max(maxY - minY + 140, 220)
-    viewRef.current = {
-      x: (minX + maxX) / 2,
-      y: (minY + maxY) / 2,
-      zoom: Math.min(1.35, Math.max(MIN_ZOOM, Math.min(width / graphWidth, height / graphHeight))),
-    }
-  }
-
-  const hitTest = (point: Point): LayoutNode | null => {
-    const world = screenToWorld(point)
-    const threshold = Math.max(NODE_RADIUS + 8, 18 / viewRef.current.zoom)
-    let closest: LayoutNode | null = null
-    let closestDistance = threshold
-    for (const node of layoutRef.current.values()) {
-      const distance = Math.hypot(node.x - world.x, node.y - world.y)
-      if (distance < closestDistance) {
-        closest = node
-        closestDistance = distance
+    const drawNode = (node: ForceNode, ctx: CanvasRenderingContext2D, scale: number) => {
+      const active = isSelected('node', node.id)
+      const radius = NODE_RADIUS + (active ? 1.5 : 0)
+      ctx.fillStyle = node.accent
+      ctx.beginPath()
+      ctx.arc(node.x, node.y, radius, 0, Math.PI * 2)
+      ctx.fill()
+      const start = mst.current?.startNodeId === node.id
+      const hover = nodeHover.get(node)
+      if (start || active || hover > 0) {
+        ctx.strokeStyle = start ? MST_START_COLOR : active ? SELECTED_EDGE_COLOR : HOVER_COLOR
+        ctx.lineWidth = 1 / scale
+        ctx.beginPath()
+        ctx.arc(node.x, node.y, radius + 4 / scale, 0, Math.PI * 2)
+        const alpha = ctx.globalAlpha
+        if (!start && !active) ctx.globalAlpha = alpha * hover
+        ctx.stroke()
+        ctx.globalAlpha = alpha
       }
+      ctx.font = nodeLabelFont(fontsRef.current, scale, active)
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.lineWidth = 3 / scale
+      ctx.strokeStyle = BACKGROUND
+      ctx.fillStyle = active ? SELECTED_EDGE_COLOR : LABEL_COLOR
+      const y = node.y + radius + 14 / scale
+      ctx.strokeText(node.label, node.x, y)
+      ctx.fillText(node.label, node.x, y)
     }
-    return closest
-  }
+    const drawLink = (link: ForceLink, ctx: CanvasRenderingContext2D, scale: number) => {
+      const { source, target } = link
+      if (typeof source !== 'object' || typeof target !== 'object') return
+      const fromSource = isSelected('node', source.id)
+      const incident = fromSource || isSelected('node', target.id)
+      const active = incident || isSelected('edge', link.id)
+      const mstColor = mstEdgeColor(mst.current, link.id)
+      const weight = weightsRef.current || isMstEdgeLabeled(mst.current, link.id) ? String(link.weight) : null
+      const dx = target.x - source.x
+      const dy = target.y - source.y
+      const x = source.x + dx / 2
+      const y = source.y + dy / 2
+      let gap = 0
+      if (weight !== null) {
+        ctx.font = edgeWeightFont(fontsRef.current, scale)
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const metrics = ctx.measureText(weight)
+        const padding = 5 / scale
+        const halfWidth = metrics.width / 2 + padding
+        const halfHeight = Math.max(metrics.actualBoundingBoxAscent, metrics.actualBoundingBoxDescent) + padding
+        // Find where the edge exits the padded label bounds, as a fraction of its length.
+        gap = Math.min(halfWidth / Math.abs(dx), halfHeight / Math.abs(dy))
+      }
 
-  useEffect(() => {
-    const clearSelection = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || selectedRef.current === null) return
-      selectedRef.current = null
-      onSelectionChange(null)
-      requestDrawRef.current?.()
-    }
-    window.addEventListener('keydown', clearSelection)
-    return () => window.removeEventListener('keydown', clearSelection)
-  }, [onSelectionChange])
-
-  useEffect(() => {
-    const pointer = pointerRef.current
-    pointerRef.current = null
-    const canvas = canvasRef.current
-    if (pointer && canvas?.hasPointerCapture(pointer.pointerId)) canvas.releasePointerCapture(pointer.pointerId)
-    reboundsRef.current.clear()
-    layoutRef.current = createLayout(graph)
-    layoutAwakeRef.current = false
-    selectedRef.current = null
-    onSelectionChange(null)
-    hoveredRef.current = null
-    setHoveredNode(null)
-    fitView()
-    requestDrawRef.current?.()
-  }, [graph, resetSignal, onSelectionChange])
-
-  useEffect(() => {
-    fitView()
-    requestDrawRef.current?.()
-  }, [fitSignal])
-
-  useEffect(() => {
-    requestDrawRef.current?.()
-  }, [paused, showWeights])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const stage = stageRef.current
-    if (!canvas || !stage) return
-    const context = canvas.getContext('2d')
-    if (!context) return
-
-    const draw = () => {
-      const { width, height, dpr } = sizeRef.current
-      if (!width || !height) return
-      context.setTransform(dpr, 0, 0, dpr, 0, 0)
-      context.clearRect(0, 0, width, height)
-      context.fillStyle = BACKGROUND
-      context.fillRect(0, 0, width, height)
-
-      const getNode = (id: string) => layoutRef.current.get(id)
-      for (const edge of graph.edges) {
-        const source = getNode(edge.source)
-        const target = getNode(edge.target)
-        if (!source || !target) continue
-        const start = worldToScreen(source)
-        const end = worldToScreen(target)
-        const active = Boolean(selectedRef.current && (selectedRef.current === edge.source || selectedRef.current === edge.target))
-
-        context.beginPath()
-        context.moveTo(start.x, start.y)
-        context.lineTo(end.x, end.y)
-        context.lineWidth = active ? 2 : 1
-        context.strokeStyle = active ? SELECTED_EDGE_COLOR : EDGE_COLOR
-        context.stroke()
-
-        if (showWeightsRef.current) {
-          const dx = end.x - start.x
-          const dy = end.y - start.y
-          const length = Math.hypot(dx, dy) || 1
-          const midpoint = {
-            x: (start.x + end.x) / 2 - (dy / length) * 9,
-            y: (start.y + end.y) / 2 + (dx / length) * 9,
+      // If the label covers the entire edge, don't draw reversed segments.
+      if (gap < 0.5) {
+        ctx.lineWidth = (mstColor ? 2.6 : active ? 2 : 1) / scale
+        const stroke = (start: number, end: number, color: string) => {
+          if (start >= end) return
+          const segment = (a: number, b: number) => {
+            if (a >= b) return
+            ctx.moveTo(source.x + a * dx, source.y + a * dy)
+            ctx.lineTo(source.x + b * dx, source.y + b * dy)
           }
-          context.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace'
-          context.textAlign = 'center'
-          context.textBaseline = 'middle'
-          context.lineWidth = 3
-          context.strokeStyle = BACKGROUND
-          context.strokeText(String(edge.weight), midpoint.x, midpoint.y)
-          context.fillStyle = active ? SELECTED_EDGE_COLOR : LABEL_COLOR
-          context.fillText(String(edge.weight), midpoint.x, midpoint.y)
+          ctx.beginPath()
+          if (gap > 0) {
+            segment(start, Math.min(end, 0.5 - gap))
+            segment(Math.max(start, 0.5 + gap), end)
+          } else {
+            segment(start, end)
+          }
+          ctx.strokeStyle = color
+          ctx.stroke()
         }
-      }
-
-      for (const graphNode of graph.nodes) {
-        const node = layoutRef.current.get(graphNode.id)
-        if (!node) continue
-        const point = worldToScreen(node)
-        const selected = selectedRef.current === node.id
-        const hovered = hoveredRef.current === node.id
-        const radius = (selected ? NODE_RADIUS + 1.5 : NODE_RADIUS) * viewRef.current.zoom
-
-        context.fillStyle = graphNode.accent
-        context.beginPath()
-        context.arc(point.x, point.y, radius, 0, Math.PI * 2)
-        context.fill()
-
-        if (selected || hovered) {
-          context.strokeStyle = LABEL_COLOR
-          context.lineWidth = 1
-          context.beginPath()
-          context.arc(point.x, point.y, radius + 4, 0, Math.PI * 2)
-          context.stroke()
-        }
-
-        const labelY = point.y + radius + 14
-        context.font = `${selected ? 700 : 500} 11px ui-sans-serif, system-ui, sans-serif`
-        context.textAlign = 'center'
-        context.textBaseline = 'middle'
-        context.lineWidth = 3
-        context.strokeStyle = BACKGROUND
-        context.strokeText(graphNode.label, point.x, labelY)
-        context.fillStyle = selected ? SELECTED_EDGE_COLOR : LABEL_COLOR
-        context.fillText(graphNode.label, point.x, labelY)
-      }
-    }
-
-    const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY)
-    let frame: number | null = null
-    let lastTime: number | null = null
-    let accumulator = 0
-
-    const requestDraw = () => {
-      if (frame === null) frame = requestAnimationFrame(animate)
-    }
-    const animate = (time: number) => {
-      frame = null
-      const canAnimate = !pausedRef.current && !reducedMotion.matches
-      for (const [id, rebound] of reboundsRef.current) {
-        const done = !canAnimate || time >= rebound.startedAt + REBOUND_DURATION_MS
-        const node = layoutRef.current.get(id)!
-        const point = done ? rebound.target : reboundPosition(rebound, time)
-        node.x = point.x
-        node.y = point.y
-        if (done) reboundsRef.current.delete(id)
-        layoutAwakeRef.current = true
-      }
-      if (layoutAwakeRef.current && canAnimate) {
-        const delta = lastTime === null ? LAYOUT_STEP : (time - lastTime) / 1000
-        lastTime = time
-        accumulator = Math.min(accumulator + delta, MAX_LAYOUT_STEPS_PER_FRAME * LAYOUT_STEP)
-        while (accumulator >= LAYOUT_STEP && layoutAwakeRef.current) {
-          layoutAwakeRef.current = tickLayout(layoutRef.current, graph.edges)
-          accumulator -= LAYOUT_STEP
-        }
-        if (layoutAwakeRef.current || reboundsRef.current.size) requestDraw()
-      }
-      if (frame === null) {
-        lastTime = null
-        accumulator = 0
-      }
-      draw()
-    }
-    requestDrawRef.current = requestDraw
-    reducedMotion.addEventListener('change', requestDraw)
-
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      const rect = entry.contentRect
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const hadSize = sizeRef.current.width > 0
-      sizeRef.current = { width: rect.width, height: rect.height, dpr }
-      canvas.width = Math.floor(rect.width * dpr)
-      canvas.height = Math.floor(rect.height * dpr)
-      if (!hadSize) fitView()
-      draw()
-    })
-    resizeObserver.observe(stage)
-    requestDraw()
-
-    return () => {
-      resizeObserver.disconnect()
-      reducedMotion.removeEventListener('change', requestDraw)
-      if (frame !== null) cancelAnimationFrame(frame)
-      requestDrawRef.current = null
-    }
-  }, [graph])
-
-  const updateHover = (point: Point) => {
-    const node = hitTest(point)
-    const nextId = node?.id ?? null
-    if (nextId !== hoveredRef.current) {
-      hoveredRef.current = nextId
-      setHoveredNode(nextId)
-    }
-  }
-
-  const getCanvasPoint = (event: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }): Point => {
-    const bounds = event.currentTarget.getBoundingClientRect()
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
-  }
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (pointerRef.current || event.button !== 0) return
-    const { pointerId } = event
-    const point = getCanvasPoint(event)
-    const node = hitTest(point)
-    event.currentTarget.setPointerCapture(pointerId)
-    if (node) {
-      selectedRef.current = node.id
-      onSelectionChange(node.id)
-      node.held = true
-      const center = worldToScreen(node)
-      const offset = { x: center.x - point.x, y: center.y - point.y }
-      const origin = reboundsRef.current.get(node.id)?.target ?? { x: node.x, y: node.y }
-      reboundsRef.current.delete(node.id)
-      pointerRef.current = { mode: 'drag', pointerId, id: node.id, start: point, point, offset, origin, moved: false }
-    } else {
-      selectedRef.current = null
-      onSelectionChange(null)
-      pointerRef.current = { mode: 'pan', pointerId, point }
-    }
-    requestDrawRef.current?.()
-  }
-
-  const placeDraggedNode = (drag: NodeDrag, node: LayoutNode, point: Point) => {
-    if (!drag.moved && Math.hypot(point.x - drag.start.x, point.y - drag.start.y) < DRAG_THRESHOLD) return
-    drag.moved = true
-    const world = screenToWorld({ x: point.x + drag.offset.x, y: point.y + drag.offset.y })
-    node.x = world.x
-    node.y = world.y
-    layoutAwakeRef.current = true
-  }
-
-  const trackDragMotion = (drag: NodeDrag, point: Point, time: number) => {
-    const direction = { x: point.x - drag.point.x, y: point.y - drag.point.y }
-    if (direction.x || direction.y) drag.motion = { direction, time }
-  }
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const point = getCanvasPoint(event)
-    const pointer = pointerRef.current
-    if (pointer && pointer.pointerId !== event.pointerId) return
-    if (pointer?.mode === 'drag') {
-      trackDragMotion(pointer, point, event.timeStamp)
-      const node = layoutRef.current.get(pointer.id)
-      if (node) placeDraggedNode(pointer, node, point)
-    } else if (pointer?.mode === 'pan') {
-      const view = viewRef.current
-      view.x -= (point.x - pointer.point.x) / view.zoom
-      view.y -= (point.y - pointer.point.y) / view.zoom
-    }
-    if (pointer) pointer.point = point
-    updateHover(point)
-    requestDrawRef.current?.()
-  }
-
-  const finishPointer = (event: React.PointerEvent<HTMLCanvasElement>, drop: boolean) => {
-    const pointer = pointerRef.current
-    if (!pointer || pointer.pointerId !== event.pointerId) return
-    pointerRef.current = null
-    if (pointer.mode === 'drag') {
-      const node = layoutRef.current.get(pointer.id)
-      if (node) {
-        const point = drop ? getCanvasPoint(event) : pointer.point
-        if (drop) placeDraggedNode(pointer, node, point)
-        if (drop && pointer.moved) {
-          node.manuallyPlaced = true
-          if (!pausedRef.current && !window.matchMedia(REDUCED_MOTION_QUERY).matches) {
-            trackDragMotion(pointer, point, event.timeStamp)
-            const travel = { x: point.x - pointer.start.x, y: point.y - pointer.start.y }
-            const distance = Math.hypot(travel.x, travel.y)
-            const motion = pointer.motion
-            const direction = motion && (!distance || event.timeStamp - motion.time <= RECENT_MOTION_MS) ? motion.direction : travel
-            const rebound = createRebound({ x: node.x, y: node.y }, direction, distance, viewRef.current.zoom, performance.now())
-            if (rebound) reboundsRef.current.set(node.id, rebound)
+        if (mstColor) {
+          stroke(0, 1, mstColor)
+        } else if (incident) {
+          const progress = highlightProgress.current
+          if (fromSource) {
+            stroke(progress, 1, EDGE_COLOR)
+            stroke(0, progress, INCIDENT_EDGE_COLOR)
+          } else {
+            stroke(0, 1 - progress, EDGE_COLOR)
+            stroke(1 - progress, 1, INCIDENT_EDGE_COLOR)
           }
         } else {
-          node.x = pointer.origin.x
-          node.y = pointer.origin.y
+          stroke(0, 1, active ? SELECTED_EDGE_COLOR : mixHexColors(EDGE_COLOR, HOVER_COLOR, edgeHover.get(link)))
         }
-        node.held = false
       }
-      layoutAwakeRef.current = true
-      requestDrawRef.current?.()
-    }
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
-  }
+      if (weight === null) return
 
-  const handleWheel = (event: React.WheelEvent<HTMLCanvasElement>) => {
-    const point = getCanvasPoint(event)
-    const before = screenToWorld(point)
-    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewRef.current.zoom * Math.exp(-event.deltaY * 0.001)))
-    viewRef.current.zoom = nextZoom
-    const { width, height } = sizeRef.current
-    viewRef.current.x = before.x - (point.x - width / 2) / nextZoom
-    viewRef.current.y = before.y - (point.y - height / 2) / nextZoom
-    const pointer = pointerRef.current
-    if (pointer?.mode === 'drag' && pointer.moved) {
-      const node = layoutRef.current.get(pointer.id)
-      if (node) placeDraggedNode(pointer, node, pointer.point)
+      ctx.lineWidth = 3 / scale
+      ctx.strokeStyle = BACKGROUND
+      ctx.fillStyle = mstColor ?? (active ? SELECTED_EDGE_COLOR : LABEL_COLOR)
+      ctx.strokeText(weight, x, y)
+      ctx.fillText(weight, x, y)
     }
-    requestDrawRef.current?.()
-  }
+    const paintPointer = (node: ForceNode, color: string, ctx: CanvasRenderingContext2D, scale: number) => {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(node.x, node.y, NODE_RADIUS + (isSelected('node', node.id) ? 1.5 : 0) + 1 / scale, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    const paintLinkPointer = (link: ForceLink, color: string, ctx: CanvasRenderingContext2D, scale: number) => {
+      const { source, target } = link
+      if (typeof source !== 'object' || typeof target !== 'object') return
+      ctx.strokeStyle = color
+      ctx.lineWidth = 8 / scale
+      ctx.beginPath()
+      ctx.moveTo(source.x, source.y)
+      ctx.lineTo(target.x, target.y)
+      ctx.stroke()
+      if (weightsRef.current) {
+        const x = (source.x + target.x) / 2
+        const y = (source.y + target.y) / 2
+        ctx.font = edgeWeightFont(fontsRef.current, scale)
+        const width = ctx.measureText(String(link.weight)).width + 4 / scale
+        const height = 14 * fontsRef.current.textScale / scale
+        ctx.fillStyle = color
+        ctx.fillRect(x - width / 2, y - height / 2, width, height)
+      }
+    }
+    const redraw = () => { view.nodeCanvasObject(drawNode) }
+    const syncPause = () => {
+      const frozen = pausedRef.current || reducedMotion.matches
+      const wasFrozen = view.cooldownTicks() === 0
+      // Stop engine ticks, not the canvas loop: native dragging and zoom still work.
+      view.cooldownTicks(frozen ? 0 : Infinity)
+      if (!frozen && wasFrozen) view.d3ReheatSimulation()
+    }
+
+    view
+      .backgroundColor(BACKGROUND)
+      .minZoom(0.2)
+      .maxZoom(2.4)
+      .nodeRelSize(NODE_RADIUS)
+      .nodeLabel(() => '')
+      .linkLabel(() => '')
+      .nodeCanvasObject(drawNode)
+      .linkCanvasObject(drawLink)
+      .nodePointerAreaPaint(paintPointer)
+      .linkPointerAreaPaint(paintLinkPointer)
+      .showPointerCursor(false)
+      .onNodeClick((node, event) => pick({ kind: 'node', id: node.id }, event))
+      .onLinkClick((link, event) => pick({ kind: 'edge', id: link.id }, event))
+      .onBackgroundClick((event) => pick(null, event))
+      .onNodeDrag((node) => callbacks.current.onDragNode(node.id))
+      .onLinkHover((link) => edgeHover.set(link))
+      .onNodeHover((node) => {
+        nodeHover.set(node)
+        setHovered(node?.id ?? null)
+      })
+      .onRenderFramePre((ctx) => {
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.fillStyle = BACKGROUND
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+        ctx.restore()
+      })
+      .onRenderFramePost(() => {
+        const update = pendingView.current
+        if (!update) return
+        const data = view.graphData()
+        if (!data.nodes.every((node, index) => node.index === index) ||
+          !data.links.every((link) => typeof link.source === 'object' && typeof link.target === 'object')) return
+        pendingView.current = null
+        if (update === 'fit') {
+          // Let the renderer finish its initial canvas resize before centering within the workspace.
+          cancelAnimationFrame(fitFrame)
+          fitFrame = requestAnimationFrame(() => fitView(view))
+        } else if (view.zoom() !== update.zoom) view.zoom(update.zoom).centerAt(update.x, update.y)
+      })
+    configure2DPhysics(view)
+
+    const canvas = host.querySelector('canvas')!
+    canvas.classList.add('graph-canvas')
+    canvas.tabIndex = 0
+    canvas.setAttribute('role', 'img')
+    canvas.setAttribute('aria-label', 'Interactive weighted graph canvas')
+    canvas.setAttribute('aria-describedby', 'canvas-help')
+
+    const refreshPointerArea = () => { view.nodePointerAreaPaint(paintPointer) }
+    // Flush the library's throttled picking canvas before a quick re-grab.
+    host.addEventListener('pointerdown', refreshPointerArea, true)
+    reducedMotion.addEventListener('change', syncPause)
+    const resize = () => { view.width(host.clientWidth).height(host.clientHeight) }
+    const observer = new ResizeObserver(resize)
+    observer.observe(host)
+    resize()
+    syncPause()
+    syncPauseRef.current = syncPause
+    redrawRef.current = redraw
+
+    return () => {
+      nodeHover.dispose()
+      edgeHover.dispose()
+      cancelAnimationFrame(fitFrame)
+      observer.disconnect()
+      reducedMotion.removeEventListener('change', syncPause)
+      host.removeEventListener('pointerdown', refreshPointerArea, true)
+      view._destructor()
+      host.replaceChildren()
+      viewRef.current = null
+      loaded.current = null
+      syncPauseRef.current = null
+      redrawRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const previous = loaded.current
+    loaded.current = { graph, resetSignal }
+    if (!previous || previous.resetSignal !== resetSignal) {
+      pendingView.current = 'fit'
+      view.warmupTicks(120).graphData(createForceData(graph))
+    } else if (!sameTopology(previous.graph, graph)) {
+      pendingView.current ??= { ...view.centerAt(), zoom: view.zoom() }
+      view.warmupTicks(0).graphData(createForceData(graph, view.graphData(), placement))
+    } else {
+      // Weight is a label and model cost, not a force parameter.
+      const weights = new Map(graph.edges.map(({ id, weight }) => [id, weight]))
+      for (const link of view.graphData().links) link.weight = weights.get(link.id)!
+      redrawRef.current?.()
+    }
+  }, [graph, placement, resetSignal])
+
+  useEffect(() => {
+    if (!viewRef.current) return
+    if (pendingView.current) pendingView.current = 'fit'
+    else fitView(viewRef.current)
+  }, [fitSignal])
+
+  useEffect(() => { syncPauseRef.current?.() }, [paused])
+  useEffect(() => { redrawRef.current?.() }, [showWeights, selection, mstHighlights])
+
+  useEffect(() => {
+    const redraw = redrawRef.current
+    redraw?.()
+    // Re-measure weight gaps when the actual fonts are available, even at rest.
+    void loadCanvasFonts(labelFonts).then(() => {
+      if (redrawRef.current === redraw && fontsRef.current === labelFonts) redraw?.()
+    })
+  }, [labelFonts])
+
+  const selectedNodeId = selection?.kind === 'node' ? selection.id : undefined
+  useEffect(() => {
+    highlightProgress.current = 1
+    if (selectedNodeId === undefined || !loaded.current?.graph.edges.some(({ source, target }) =>
+      source === selectedNodeId || target === selectedNodeId)) return
+    return animateIncidentHighlight((progress) => {
+      highlightProgress.current = progress
+      redrawRef.current?.()
+    })
+  }, [selectedNodeId])
 
   return (
-    <div ref={stageRef} className="graph-stage">
-      <canvas
-        ref={canvasRef}
-        className="graph-canvas"
-        role="img"
-        tabIndex={0}
-        aria-label="Interactive weighted graph canvas. Drag nodes to place them."
-        aria-describedby="canvas-help"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={(event) => finishPointer(event, true)}
-        onPointerCancel={(event) => finishPointer(event, false)}
-        onLostPointerCapture={(event) => finishPointer(event, false)}
-        onPointerLeave={() => {
-          hoveredRef.current = null
-          setHoveredNode(null)
-          requestDrawRef.current?.()
-        }}
-        onWheel={handleWheel}
-      />
-      <span className="sr-only">{hoveredNode ? `Focused node ${hoveredNode}.` : 'Hover a node to focus it.'} Press Escape to clear selection.</span>
-    </div>
+    <>
+      <div ref={hostRef} className={`graph-stage${editing ? ' is-editing' : ''}`} />
+      <span className="sr-only">{hovered ? `Focused node ${hovered}.` : 'Hover a node to focus it.'} Press Escape to clear selection.</span>
+    </>
   )
 }
