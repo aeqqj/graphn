@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ForceGraph3DInstance } from '3d-force-graph'
 import { edgeWeightFont, nodeLabelFont } from './canvas-fonts'
-import { NODE_RADIUS, type GraphCanvasProps } from './GraphCanvas'
+import { NODE_RADIUS, ZOOM_STEP, type GraphCanvasProps } from './GraphCanvas'
 import { createForceData, sameTopology, type ForceLink, type ForceNode } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
-import { isMstEdgeLabeled, mstEdgeColor } from './mst-highlights'
+import { BACKGROUND, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { algorithmEdgeColor, algorithmNodeColor, baseEdgeColor, isAlgorithmEdgeLabeled } from './algorithm-highlights'
 
 type View = ForceGraph3DInstance<ForceNode, ForceLink>
 type Props = GraphCanvasProps & { onUnavailable: () => void }
+type OrbitControls = { target: { x: number; y: number; z: number }; minDistance: number; maxDistance: number }
 type MaterialColor = { getHexString(): string; set: (color: string) => void }
 type TintMaterial = { color: MaterialColor; clone(): TintMaterial; dispose(): void }
 type TintObject = { material?: TintMaterial }
@@ -59,7 +60,7 @@ function createHoverTint<T extends object>(baseColor: (item: T) => string | null
   }
 }
 
-function createLabelRenderer(getView: () => View | undefined, getDisplay: () => Pick<GraphCanvasProps, 'showWeights' | 'mstHighlights' | 'labelFonts'>) {
+function createLabelRenderer(getView: () => View | undefined, getDisplay: () => Pick<GraphCanvasProps, 'showWeights' | 'algorithmHighlights' | 'labelFonts'>) {
   const domElement = document.createElement('canvas')
   domElement.setAttribute('aria-hidden', 'true')
   const ctx = domElement.getContext('2d')
@@ -92,7 +93,7 @@ function createLabelRenderer(getView: () => View | undefined, getDisplay: () => 
       const camera = view.camera()
       const m = camera.matrixWorldInverse.elements
       const focalLength = camera.projectionMatrix.elements[5] * height / 2
-      const { showWeights, mstHighlights, labelFonts } = getDisplay()
+      const { showWeights, algorithmHighlights, labelFonts } = getDisplay()
       const draw = (text: string, x: number, y: number, z: number, radius = 0) => {
         // Screen projection alone would also draw points behind the camera.
         const depth = -(m[2] * x + m[6] * y + m[10] * z + m[14])
@@ -106,9 +107,9 @@ function createLabelRenderer(getView: () => View | undefined, getDisplay: () => 
       const { nodes, links } = view.graphData()
       ctx.font = edgeWeightFont(labelFonts)
       for (const { id, source, target, weight } of links) {
-        if (!showWeights && !isMstEdgeLabeled(mstHighlights, id)) continue
+        if (!showWeights && !isAlgorithmEdgeLabeled(algorithmHighlights, id)) continue
         if (typeof source !== 'object' || typeof target !== 'object') continue
-        ctx.fillStyle = mstEdgeColor(mstHighlights, id) ?? LABEL_COLOR
+        ctx.fillStyle = algorithmEdgeColor(algorithmHighlights, id) ?? LABEL_COLOR
         draw(String(weight), (source.x + target.x) / 2, (source.y + target.y) / 2,
           ((source.z ?? 0) + (target.z ?? 0)) / 2)
       }
@@ -131,11 +132,12 @@ function endpointId(endpoint: ForceLink['source']) {
 }
 
 export function GraphCanvas3D(props: Props) {
-  const { graph, placement, selection, mstHighlights, paused, resetSignal, fitSignal } = props
+  const { graph, placement, selection, algorithmHighlights, paused, resetSignal, fitSignal, zoomStep } = props
   const hostRef = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
   const loaded = useRef<{ graph: GraphModel; resetSignal: number } | null>(null)
   const pendingFit = useRef(false)
+  const appliedZoomStep = useRef(zoomStep)
   const captureHighlightColor = useRef<((link: ForceLink, color: MaterialColor) => void) | null>(null)
   const [view, setView] = useState<View | null>(null)
   latest.current = props
@@ -148,15 +150,15 @@ export function GraphCanvas3D(props: Props) {
     let canvas: HTMLCanvasElement | undefined
     let fitFrame = 0
     const nodeHover = createHoverTint<ForceNode>((node) => {
-      const { selection, mstHighlights } = latest.current
-      if (mstHighlights?.startNodeId === node.id || (selection?.kind === 'node' && selection.id === node.id)) return null
+      const { selection, algorithmHighlights } = latest.current
+      if (algorithmNodeColor(algorithmHighlights, node.id) || (selection?.kind === 'node' && selection.id === node.id)) return null
       return node.accent
     })
     const edgeHover = createHoverTint<ForceLink>((link) => {
-      const { selection, mstHighlights } = latest.current
-      if (mstEdgeColor(mstHighlights, link.id) || (selection?.kind === 'edge' && selection.id === link.id) ||
+      const { selection, algorithmHighlights } = latest.current
+      if (algorithmEdgeColor(algorithmHighlights, link.id) || (selection?.kind === 'edge' && selection.id === link.id) ||
         (selection?.kind === 'node' && (selection.id === endpointId(link.source) || selection.id === endpointId(link.target)))) return null
-      return EDGE_COLOR
+      return baseEdgeColor(algorithmHighlights)
     })
     const unavailable = () => { if (active) latest.current.onUnavailable() }
 
@@ -205,7 +207,7 @@ export function GraphCanvas3D(props: Props) {
         .onBackgroundClick((event) => {
           const bounds = host.getBoundingClientRect()
           const camera = next.cameraPosition()
-          const { target } = next.controls() as { target: { x: number; y: number; z: number } }
+          const { target } = next.controls() as OrbitControls
           const depth = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z)
           const point = next.screen2GraphCoords(event.clientX - bounds.left, event.clientY - bounds.top, depth)
           latest.current.onPick(null, point)
@@ -284,22 +286,23 @@ export function GraphCanvas3D(props: Props) {
   const selectedKind = selection?.kind
   useEffect(() => {
     if (!view) return
-    const isIncident = (link: ForceLink) => selectedKind === 'node' && !mstEdgeColor(mstHighlights, link.id) &&
+    const baseColor = baseEdgeColor(algorithmHighlights)
+    const isIncident = (link: ForceLink) => selectedKind === 'node' && !algorithmEdgeColor(algorithmHighlights, link.id) &&
       (selectedId === endpointId(link.source) || selectedId === endpointId(link.target))
-    view.nodeColor((node) => mstHighlights?.startNodeId === node.id ? MST_START_COLOR :
-      selectedKind === 'node' && selectedId === node.id ? SELECTED_EDGE_COLOR : node.accent)
-    view.linkWidth((link) => mstEdgeColor(mstHighlights, link.id) ? 1.6 : 0)
-    view.linkColor((link) => mstEdgeColor(mstHighlights, link.id) ?? (isIncident(link) ? INCIDENT_EDGE_COLOR :
-      selectedKind === 'edge' && selectedId === link.id ? SELECTED_EDGE_COLOR : EDGE_COLOR))
+    view.nodeColor((node) => algorithmNodeColor(algorithmHighlights, node.id) ??
+      (selectedKind === 'node' && selectedId === node.id ? SELECTED_EDGE_COLOR : node.accent))
+    view.linkWidth((link) => algorithmEdgeColor(algorithmHighlights, link.id) ? 1.6 : 0)
+    view.linkColor((link) => algorithmEdgeColor(algorithmHighlights, link.id) ?? (isIncident(link) ? INCIDENT_EDGE_COLOR :
+      selectedKind === 'edge' && selectedId === link.id ? SELECTED_EDGE_COLOR : baseColor))
     if (!view.graphData().links.some(isIncident)) return
 
     // Updating linkColor each frame rebuilds the library's drag controls. Tint only
     // the gold materials it creates for incident edges during its position update.
     const colors = new Set<MaterialColor>()
     const goldHex = INCIDENT_EDGE_COLOR.slice(1)
-    let ink = EDGE_COLOR
+    let ink = baseColor
     const stop = animateIncidentHighlight((progress) => {
-      ink = mixHexColors(EDGE_COLOR, INCIDENT_EDGE_COLOR, progress)
+      ink = mixHexColors(baseColor, INCIDENT_EDGE_COLOR, progress)
       for (const color of colors) color.set(ink)
       captureHighlightColor.current = progress === 1 ? null : (link, color) => {
         if (!colors.has(color) && isIncident(link) && color.getHexString() === goldHex) {
@@ -313,9 +316,25 @@ export function GraphCanvas3D(props: Props) {
       captureHighlightColor.current = null
       for (const color of colors) color.set(INCIDENT_EDGE_COLOR)
     }
-  }, [view, selectedId, selectedKind, mstHighlights])
+  }, [view, selectedId, selectedKind, algorithmHighlights])
 
   useEffect(() => { if (view && !pendingFit.current) fitView(view) }, [view, fitSignal])
+
+  useEffect(() => {
+    if (!view) return
+    const steps = zoomStep - appliedZoomStep.current
+    appliedZoomStep.current = zoomStep
+    if (!steps) return
+    const camera = view.cameraPosition()
+    const { target, minDistance, maxDistance } = view.controls() as OrbitControls
+    const offset = { x: camera.x - target.x, y: camera.y - target.y, z: camera.z - target.z }
+    const distance = Math.hypot(offset.x, offset.y, offset.z)
+    if (!distance) return
+    const near = Math.min(distance, Math.max(minDistance, NODE_RADIUS * 2))
+    const far = Math.max(distance, Math.min(maxDistance, view.camera().far / 2))
+    const scale = Math.min(far, Math.max(near, distance / ZOOM_STEP ** steps)) / distance
+    view.cameraPosition({ x: target.x + offset.x * scale, y: target.y + offset.y * scale, z: target.z + offset.z * scale }, target)
+  }, [view, zoomStep])
 
   return (
     <>

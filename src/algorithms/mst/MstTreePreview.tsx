@@ -12,15 +12,16 @@ const acceptedChannels = [1, 3, 5].map((offset) => parseInt(MST_ACCEPTED_COLOR.s
 const APPEAR_MS = 180
 type TreeView = ForceGraph<ForceNode, ForceLink>
 
-export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootIds, labelFonts }: {
+export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootIds, includeAllNodes, labelFonts }: {
   graph: GraphModel
   acceptedIds: readonly string[]
   startNodeId: string | null
   componentRootIds?: readonly string[]
+  includeAllNodes: boolean
   labelFonts: CanvasFonts
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const updateRef = useRef<(edges: GraphModel['edges']) => void>(null)
+  const updateRef = useRef<(edges: GraphModel['edges'], includeAllNodes: boolean) => void>(null)
   const rootsRef = useRef<readonly string[]>([])
   rootsRef.current = componentRootIds ?? (startNodeId === null ? [] : [startNodeId])
   const fontsRef = useRef(labelFonts)
@@ -30,11 +31,14 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
   const edgeIndex = useMemo(() => new Map(graph.edges.map((edge) => [edge.id, edge])), [graph.edges])
   const edges = useMemo(() => acceptedIds.map((id) => edgeIndex.get(id)!), [acceptedIds, edgeIndex])
   const start = startNodeId === null ? undefined : nodes.get(startNodeId)?.label
+  const connected = new Set(edges.flatMap(({ source, target }) => [source, target]))
+  const isolated = includeAllNodes ? graph.nodes.filter(({ id }) => !connected.has(id)) : []
   const description = [
     start === undefined ? null : `Start node: ${start}.`,
     componentRootIds && componentRootIds.length > 1 ? `Component roots: ${componentRootIds.map((id) => nodes.get(id)?.label).join(', ')}.` : null,
     edges.length ? 'Accepted edges: ' + edges.map(({ source, target }) =>
       `${nodes.get(source)?.label}–${nodes.get(target)?.label}`).join(', ') : 'No accepted edges yet.',
+    isolated.length ? `Isolated nodes: ${isolated.map(({ label }) => label).join(', ')}.` : null,
   ].filter(Boolean).join(' ')
 
   useEffect(() => {
@@ -179,9 +183,9 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
     host.addEventListener('pointerdown', refreshPointerArea, true)
     redrawRef.current = () => { view.nodeCanvasObject(drawNode) }
 
-    updateRef.current = (acceptedEdges) => {
+    updateRef.current = (acceptedEdges, includeAll) => {
       const previous = view.graphData()
-      const next = updateTreeData(nodes, acceptedEdges, startNodeId, previous, rootsRef.current)
+      const next = updateTreeData(nodes, acceptedEdges, startNodeId, previous, rootsRef.current, includeAll)
       const animateNew = initialized && !motion.matches
       initialized = true
       if (next === previous) return
@@ -191,7 +195,7 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
       const addedLinks = next.links.filter(({ id }) => !existingLinks.has(id))
       const retained = new Set<ForceNode | string>([...next.nodes, ...next.links.map(({ id }) => id)])
       for (const item of reveals.keys()) if (!retained.has(item)) reveals.delete(item)
-      if (animateNew && addedLinks.length) {
+      if (animateNew && (addedLinks.length || addedNodes.length)) {
         const start = performance.now()
         for (const node of addedNodes) reveals.set(node, start)
         for (const { id } of addedLinks) reveals.set(id, start)
@@ -223,12 +227,11 @@ export function MstTreePreview({ graph, acceptedIds, startNodeId, componentRootI
     })
   }, [labelFonts, nodes, startNodeId])
 
-  useEffect(() => { updateRef.current?.(edges) }, [edges, nodes, startNodeId, componentRootIds])
+  useEffect(() => { updateRef.current?.(edges, includeAllNodes) }, [edges, nodes, startNodeId, componentRootIds, includeAllNodes])
 
   return (
     <div className="mst-tree" role="img" aria-label={description}>
       <div className="mst-tree-host" ref={hostRef} aria-hidden="true" />
-      {edges.length === 0 && start === undefined && <p className="mst-tree-empty" aria-hidden="true">No accepted edges yet</p>}
     </div>
   )
 }

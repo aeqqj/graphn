@@ -5,8 +5,8 @@ import { configure2DPhysics } from './force-2d'
 import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
-import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from './mst-highlights'
+import { BACKGROUND, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { algorithmEdgeColor, algorithmNodeColor, baseEdgeColor, isAlgorithmEdgeLabeled, type AlgorithmHighlights } from './algorithm-highlights'
 
 export type GraphPoint = { x: number; y: number; z?: number }
 export type GraphSelection = { kind: 'node' | 'edge'; id: string } | null
@@ -16,17 +16,21 @@ export type GraphCanvasProps = {
   placement: NodePlacement | null
   selection: GraphSelection
   editing: boolean
-  mstHighlights?: MstHighlights
+  algorithmHighlights?: AlgorithmHighlights
   paused: boolean
   showWeights: boolean
   labelFonts: CanvasFonts
   resetSignal: number
   fitSignal: number
+  zoomStep: number
   onPick: (selection: GraphSelection, point: GraphPoint) => void
   onDragNode: (id: string) => void
 }
 
 export const NODE_RADIUS = 8
+export const ZOOM_STEP = 1.25
+const MIN_ZOOM = 0.2
+const MAX_ZOOM = 2.4
 type GraphView = ForceGraph<ForceNode, ForceLink>
 type Camera = GraphPoint & { zoom: number }
 
@@ -36,13 +40,15 @@ function fitView(view: GraphView) {
   if (view.zoom() > 1.35) view.zoom(1.35)
 }
 
-export function GraphCanvas({ graph, placement, selection, editing, mstHighlights, paused, showWeights, labelFonts, resetSignal, fitSignal, onPick, onDragNode }: GraphCanvasProps) {
+export function GraphCanvas({ graph, placement, selection, editing, algorithmHighlights, paused, showWeights, labelFonts,
+  resetSignal, fitSignal, zoomStep, onPick, onDragNode }: GraphCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<GraphView | null>(null)
   const pendingView = useRef<'fit' | Camera | null>(null)
+  const appliedZoomStep = useRef(zoomStep)
   const loaded = useRef<{ graph: GraphModel; resetSignal: number } | null>(null)
   const selected = useRef(selection)
-  const mst = useRef(mstHighlights)
+  const highlights = useRef(algorithmHighlights)
   const callbacks = useRef({ onPick, onDragNode })
   const pausedRef = useRef(paused)
   const weightsRef = useRef(showWeights)
@@ -53,7 +59,7 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
   const [hovered, setHovered] = useState<string | null>(null)
 
   selected.current = selection
-  mst.current = mstHighlights
+  highlights.current = algorithmHighlights
   callbacks.current = { onPick, onDragNode }
   pausedRef.current = paused
   weightsRef.current = showWeights
@@ -83,24 +89,24 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       ctx.beginPath()
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2)
       ctx.fill()
-      const start = mst.current?.startNodeId === node.id
+      const nodeColor = algorithmNodeColor(highlights.current, node.id)
       const hover = nodeHover.get(node)
-      if (start || active || hover > 0) {
-        ctx.strokeStyle = start ? MST_START_COLOR : active ? SELECTED_EDGE_COLOR : HOVER_COLOR
-        ctx.lineWidth = 1 / scale
+      if (nodeColor || active || hover > 0) {
+        ctx.strokeStyle = nodeColor ?? (active ? SELECTED_EDGE_COLOR : HOVER_COLOR)
+        ctx.lineWidth = (nodeColor ? 2 : 1) / scale
         ctx.beginPath()
         ctx.arc(node.x, node.y, radius + 4 / scale, 0, Math.PI * 2)
         const alpha = ctx.globalAlpha
-        if (!start && !active) ctx.globalAlpha = alpha * hover
+        if (!nodeColor && !active) ctx.globalAlpha = alpha * hover
         ctx.stroke()
         ctx.globalAlpha = alpha
       }
-      ctx.font = nodeLabelFont(fontsRef.current, scale, active)
+      ctx.font = nodeLabelFont(fontsRef.current, scale, active || !!nodeColor)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.lineWidth = 3 / scale
       ctx.strokeStyle = BACKGROUND
-      ctx.fillStyle = active ? SELECTED_EDGE_COLOR : LABEL_COLOR
+      ctx.fillStyle = nodeColor ?? (active ? SELECTED_EDGE_COLOR : LABEL_COLOR)
       const y = node.y + radius + 14 / scale
       ctx.strokeText(node.label, node.x, y)
       ctx.fillText(node.label, node.x, y)
@@ -111,8 +117,9 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       const fromSource = isSelected('node', source.id)
       const incident = fromSource || isSelected('node', target.id)
       const active = incident || isSelected('edge', link.id)
-      const mstColor = mstEdgeColor(mst.current, link.id)
-      const weight = weightsRef.current || isMstEdgeLabeled(mst.current, link.id) ? String(link.weight) : null
+      const edgeColor = algorithmEdgeColor(highlights.current, link.id)
+      const baseColor = baseEdgeColor(highlights.current)
+      const weight = weightsRef.current || isAlgorithmEdgeLabeled(highlights.current, link.id) ? String(link.weight) : null
       const dx = target.x - source.x
       const dy = target.y - source.y
       const x = source.x + dx / 2
@@ -132,7 +139,7 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
 
       // If the label covers the entire edge, don't draw reversed segments.
       if (gap < 0.5) {
-        ctx.lineWidth = (mstColor ? 2.6 : active ? 2 : 1) / scale
+        ctx.lineWidth = (edgeColor ? 2.6 : active ? 2 : 1) / scale
         const stroke = (start: number, end: number, color: string) => {
           if (start >= end) return
           const segment = (a: number, b: number) => {
@@ -150,26 +157,26 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
           ctx.strokeStyle = color
           ctx.stroke()
         }
-        if (mstColor) {
-          stroke(0, 1, mstColor)
+        if (edgeColor) {
+          stroke(0, 1, edgeColor)
         } else if (incident) {
           const progress = highlightProgress.current
           if (fromSource) {
-            stroke(progress, 1, EDGE_COLOR)
+            stroke(progress, 1, baseColor)
             stroke(0, progress, INCIDENT_EDGE_COLOR)
           } else {
-            stroke(0, 1 - progress, EDGE_COLOR)
+            stroke(0, 1 - progress, baseColor)
             stroke(1 - progress, 1, INCIDENT_EDGE_COLOR)
           }
         } else {
-          stroke(0, 1, active ? SELECTED_EDGE_COLOR : mixHexColors(EDGE_COLOR, HOVER_COLOR, edgeHover.get(link)))
+          stroke(0, 1, active ? SELECTED_EDGE_COLOR : mixHexColors(baseColor, HOVER_COLOR, edgeHover.get(link)))
         }
       }
       if (weight === null) return
 
       ctx.lineWidth = 3 / scale
       ctx.strokeStyle = BACKGROUND
-      ctx.fillStyle = mstColor ?? (active ? SELECTED_EDGE_COLOR : LABEL_COLOR)
+      ctx.fillStyle = edgeColor ?? (active ? SELECTED_EDGE_COLOR : LABEL_COLOR)
       ctx.strokeText(weight, x, y)
       ctx.fillText(weight, x, y)
     }
@@ -209,9 +216,8 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     }
 
     view
-      .backgroundColor(BACKGROUND)
-      .minZoom(0.2)
-      .maxZoom(2.4)
+      .minZoom(MIN_ZOOM)
+      .maxZoom(MAX_ZOOM)
       .nodeRelSize(NODE_RADIUS)
       .nodeLabel(() => '')
       .linkLabel(() => '')
@@ -228,13 +234,6 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       .onNodeHover((node) => {
         nodeHover.set(node)
         setHovered(node?.id ?? null)
-      })
-      .onRenderFramePre((ctx) => {
-        ctx.save()
-        ctx.setTransform(1, 0, 0, 1, 0, 0)
-        ctx.fillStyle = BACKGROUND
-        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-        ctx.restore()
       })
       .onRenderFramePost(() => {
         const update = pendingView.current
@@ -315,8 +314,15 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
     else fitView(viewRef.current)
   }, [fitSignal])
 
+  useEffect(() => {
+    const view = viewRef.current
+    const steps = zoomStep - appliedZoomStep.current
+    appliedZoomStep.current = zoomStep
+    if (view && steps) view.zoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.zoom() * ZOOM_STEP ** steps)))
+  }, [zoomStep])
+
   useEffect(() => { syncPauseRef.current?.() }, [paused])
-  useEffect(() => { redrawRef.current?.() }, [showWeights, selection, mstHighlights])
+  useEffect(() => { redrawRef.current?.() }, [showWeights, selection, algorithmHighlights])
 
   useEffect(() => {
     const redraw = redrawRef.current
@@ -340,7 +346,7 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
 
   return (
     <>
-      <div ref={hostRef} className={`graph-stage${editing ? ' is-editing' : ''}`} />
+      <div ref={hostRef} className={`graph-stage graph-stage-2d${editing ? ' is-editing' : ''}`} />
       <span className="sr-only">{hovered ? `Focused node ${hovered}.` : 'Hover a node to focus it.'} Press Escape to clear selection.</span>
     </>
   )

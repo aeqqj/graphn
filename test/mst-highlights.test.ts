@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from '../src/graph/rendering/mst-highlights.ts'
+import { isAlgorithmEdgeLabeled, algorithmEdgeColor, type AlgorithmHighlights } from '../src/graph/rendering/algorithm-highlights.ts'
 
 test('the canvases share MST edge colors and show candidate and rejection weights with weights off', () => {
-  const highlights: MstHighlights = {
+  const highlights: AlgorithmHighlights = {
     acceptedEdgeIds: new Set(['ef']),
     candidateEdgeId: 'bc',
     rejectedEdgeId: 'ab',
     startNodeId: null,
   }
 
-  const presentation = (id: string) => [mstEdgeColor(highlights, id), isMstEdgeLabeled(highlights, id)]
+  const presentation = (id: string) => [algorithmEdgeColor(highlights, id), isAlgorithmEdgeLabeled(highlights, id)]
   assert.deepEqual(presentation('bc'), ['#f3be7c', true])
-  assert.deepEqual(presentation('ef'), ['#b4d4cf', false])
-  assert.deepEqual(presentation('ab'), ['#d8647e', true])
+  assert.deepEqual(presentation('ef'), ['#34d399', false])
+  assert.deepEqual(presentation('ab'), ['#fb2c36', true])
   assert.deepEqual(presentation('ac'), [undefined, false])
-  assert.equal(mstEdgeColor(undefined, 'bc'), undefined)
-  assert.equal(isMstEdgeLabeled(undefined, 'bc'), false)
+  assert.equal(algorithmEdgeColor(undefined, 'bc'), undefined)
+  assert.equal(isAlgorithmEdgeLabeled(undefined, 'bc'), false)
 })
