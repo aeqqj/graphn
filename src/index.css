@@ -49,6 +49,7 @@
   --overlay: #202020;
   --current-row: #1c1c1c;
   --divider: #2e2e2e;
+  --canvas-grid: radial-gradient(circle, color-mix(in srgb, var(--divider) 60%, transparent) 0.75px, transparent 1px) center / 24px 24px;
   --control-border: #333333;
   --control-radius: 3px;
   --panel-radius: 5px;
@@ -167,9 +168,7 @@ button {
 }
 
 .graph-stage-2d {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--divider) 60%, transparent) 0.75px, transparent 1px);
-  background-position: center;
-  background-size: 24px 24px;
+  background: var(--canvas-grid);
 }
 
 .graph-canvas {

@@ -8,13 +8,13 @@ for (const theme of ['light', 'dark']) {
   test(`${theme} logo preserves the graph, outlined lettering and exact palette`, () => {
     const svg = asset(`brand/graphn-logo-${theme}.svg`).toString()
     assert.match(svg, /viewBox="0 0 373 98"/)
-    assert.match(svg, /points="16,64 51,39 86,54 111,19"/)
-    assert.match(svg, /stroke-width="4"/)
+    assert.match(svg, /points="16,69 46,39 75,68 110,33"/)
+    assert.match(svg, /stroke-width="4\.5"/)
     assert.equal((svg.match(/<circle\b/g) ?? []).length, 6)
     assert.match(svg, /<path fill=/)
     assert.doesNotMatch(svg, /<(?:text|filter|linearGradient|radialGradient|image)\b|font-family|@font-face|<metadata/)
     const colors = new Set(svg.match(/#[0-9A-F]{6}/g))
-    assert.deepEqual(colors, new Set(['#4F46E5', theme === 'light' ? '#9CA3AF' : '#6B7280', theme === 'light' ? '#111827' : '#F9FAFB']))
+    assert.deepEqual(colors, new Set(theme === 'light' ? ['#036387', '#8A8A8A', '#171717'] : ['#7DD3FC', '#727272', '#F2F2F2']))
   })
 }
 
@@ -26,12 +26,12 @@ test('standalone marks are square and retain the two off-path nodes', () => {
   }
 })
 
-test('favicon uses only a white four-node path on a rounded indigo square', () => {
+test('favicon uses a cyan four-node path on a charcoal tile', () => {
   const svg = asset('favicon.svg').toString()
   assert.match(svg, /rx="22"/)
-  assert.match(svg, /stroke-width="6"/)
+  assert.match(svg, /stroke-width="6\.5"/)
   assert.equal((svg.match(/<circle\b/g) ?? []).length, 4)
-  assert.deepEqual(new Set(svg.match(/#[0-9A-F]{6}/g)), new Set(['#4F46E5', '#FFFFFF']))
+  assert.deepEqual(new Set(svg.match(/#[0-9A-F]{6}/g)), new Set(['#333333', '#171717', '#7DD3FC']))
 })
 
 test('PNG exports have exact dimensions and an alpha channel', () => {
