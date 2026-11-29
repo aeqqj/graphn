@@ -5,6 +5,8 @@ import type { GraphModel } from '../graph/model/graph'
 import { generateRandomGraph, type RandomGraphOptions } from '../graph/model/random-graph'
 import { GraphCanvas, type GraphCanvasProps } from '../graph/rendering/GraphCanvas'
 import { GraphCanvas3D } from '../graph/rendering/GraphCanvas3D'
+import { DijkstraDetails, DijkstraInspector } from '../dijkstra/DijkstraInspector'
+import { FloydWarshallDetails, FloydWarshallInspector } from '../floyd-warshall/FloydWarshallInspector'
 import { MstControls } from '../mst/MstControls'
 import { MstDetails, MstInspector } from '../mst/MstInspector'
 import type { PanelSize } from '../mst/panel-size'
@@ -35,7 +37,7 @@ function App() {
   const [treeOpen, setTreeOpen] = useState(true)
   const [dockSize, setDockSize] = useState<PanelSize | null>(null)
   const mst = useMstSession(graph, settings.playbackSpeed)
-  const { algorithm, startNodeId, frames, frameIndex, playing, previewRun, primComparison, mstHighlights, changeStart } = mst
+  const { algorithm, startNodeId, goalNodeId, frames, dijkstraFrames, floydFrames, negativeWeights, mstIndex, frameIndex, playing, previewRun, primComparison, mstHighlights, changeStart, changeGoal, setStartNodeId, setGoalNodeId } = mst
 
   const [is3D, setIs3D] = useState(false)
   const [viewMessage, setViewMessage] = useState('')
@@ -45,13 +47,14 @@ function App() {
   const [fitSignal, setFitSignal] = useState(0)
   const setGraph = (next: GraphModel) => {
     changeStart(null)
+    setGoalNodeId(null)
     updateGraph(next)
   }
   const editor = useGraphEditor({
     graph,
     setGraph,
     showEdgeWeights: () => setShowWeights(true),
-    onChooseStart: algorithm === 'prim' && startNodeId === null ? changeStart : undefined,
+    onChooseStart: (algorithm === 'prim' || (algorithm === 'dijkstra' && !negativeWeights)) && startNodeId === null ? changeStart : undefined,
   })
   const { choosingStart, clearEditor, chooseTool } = editor
 
@@ -112,19 +115,40 @@ function App() {
 
         <div className="canvas-footer">
           <p id="canvas-help" className="canvas-help">
-            {choosingStart ? 'Click a node to start Prim.' : is3D ? 'click to edit · drag nodes to move · drag empty space to orbit · scroll to zoom' :
+            {choosingStart ? `Click a node to start ${algorithm === 'dijkstra' ? 'Dijkstra' : 'Prim'}.` : is3D ? 'click to edit · drag nodes to move · drag empty space to orbit · scroll to zoom' :
               'click nodes or edges to edit · drag to move · scroll to zoom'}
           </p>
         </div>
         {algorithm !== 'explore' && (
           <div className="mst-docks">
-            <aside id="mst-inspector" className="mst-inspector" aria-label="Minimum spanning tree" hidden={!treeOpen}>
-              {treeOpen && <MstInspector graph={graph} algorithm={algorithm} startNodeId={startNodeId}
-                frames={frames} index={frameIndex} playing={playing} previewRun={previewRun} primComparison={primComparison}
-                labelFonts={labelFonts} />}
+            <aside id="mst-inspector" className="mst-inspector"
+              aria-label={algorithm === 'floyd-warshall' ? 'All-pairs distance matrix' : algorithm === 'dijkstra' ? 'Shortest-path tree' : 'Minimum spanning tree'}
+              hidden={!treeOpen}>
+              {treeOpen && (algorithm === 'floyd-warshall' ? (
+                <FloydWarshallInspector graph={graph} frames={floydFrames} index={mstIndex} playing={playing}
+                  fromNodeId={startNodeId} toNodeId={goalNodeId}
+                  onSelectPair={(fromId, toId) => { setStartNodeId(fromId); setGoalNodeId(toId) }} />
+              ) : algorithm === 'dijkstra' ? (
+                <DijkstraInspector graph={graph} startNodeId={startNodeId} goalNodeId={goalNodeId}
+                  frames={dijkstraFrames} index={mstIndex} playing={playing} previewRun={previewRun}
+                  labelFonts={labelFonts} negativeWeights={negativeWeights} />
+              ) : (
+                <MstInspector graph={graph} algorithm={algorithm} startNodeId={startNodeId}
+                  frames={frames} index={frameIndex} playing={playing} previewRun={previewRun} primComparison={primComparison}
+                  labelFonts={labelFonts} />
+              ))}
             </aside>
-            <MstDetails graph={graph} algorithm={algorithm} frames={frames} index={frameIndex}
-              previewRun={previewRun} currentEdgeId={primComparison?.edgeId} onResize={setDockSize} />
+            {algorithm === 'floyd-warshall' ? (
+              <FloydWarshallDetails graph={graph} frames={floydFrames} index={mstIndex} previewRun={previewRun}
+                fromNodeId={startNodeId} toNodeId={goalNodeId}
+                onSelectPair={(fromId, toId) => { setStartNodeId(fromId); setGoalNodeId(toId) }} onResize={setDockSize} />
+            ) : algorithm === 'dijkstra' ? (
+              <DijkstraDetails graph={graph} goalNodeId={goalNodeId} frames={dijkstraFrames} index={mstIndex}
+                previewRun={previewRun} onResize={setDockSize} />
+            ) : (
+              <MstDetails graph={graph} algorithm={algorithm} frames={frames} index={frameIndex}
+                previewRun={previewRun} currentEdgeId={primComparison?.edgeId} onResize={setDockSize} />
+            )}
           </div>
         )}
       </div>
@@ -134,6 +158,15 @@ function App() {
         if (next !== 'explore') chooseTool(null)
       }} onStartChange={(id) => {
         changeStart(id)
+        chooseTool(null)
+      }} onGoalChange={(id) => {
+        changeGoal(id)
+        chooseTool(null)
+      }} onPairFromChange={(id) => {
+        setStartNodeId(id)
+        chooseTool(null)
+      }} onPairToChange={(id) => {
+        setGoalNodeId(id)
         chooseTool(null)
       }} toggleTree={() => setTreeOpen(!treeOpen)} />
     </main>

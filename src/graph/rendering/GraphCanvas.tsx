@@ -5,7 +5,7 @@ import { configure2DPhysics } from './force-2d'
 import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { BACKGROUND, DIJKSTRA_PATH_COLOR, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_CANDIDATE_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor, type MstHighlights } from './mst-highlights'
 
 export type GraphPoint = { x: number; y: number; z?: number }
@@ -84,14 +84,17 @@ export function GraphCanvas({ graph, placement, selection, editing, mstHighlight
       ctx.arc(node.x, node.y, radius, 0, Math.PI * 2)
       ctx.fill()
       const start = mst.current?.startNodeId === node.id
+      const current = mst.current?.currentNodeId === node.id
+      const goal = mst.current?.goalNodeId === node.id
+      const ring = current ? MST_CANDIDATE_COLOR : goal ? DIJKSTRA_PATH_COLOR : start ? MST_START_COLOR : null
       const hover = nodeHover.get(node)
-      if (start || active || hover > 0) {
-        ctx.strokeStyle = start ? MST_START_COLOR : active ? SELECTED_EDGE_COLOR : HOVER_COLOR
-        ctx.lineWidth = 1 / scale
+      if (ring || active || hover > 0) {
+        ctx.strokeStyle = ring ?? (active ? SELECTED_EDGE_COLOR : HOVER_COLOR)
+        ctx.lineWidth = (current ? 1.5 : 1) / scale
         ctx.beginPath()
         ctx.arc(node.x, node.y, radius + 4 / scale, 0, Math.PI * 2)
         const alpha = ctx.globalAlpha
-        if (!start && !active) ctx.globalAlpha = alpha * hover
+        if (!ring && !active) ctx.globalAlpha = alpha * hover
         ctx.stroke()
         ctx.globalAlpha = alpha
       }

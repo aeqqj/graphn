@@ -384,7 +384,8 @@ button {
 }
 
 .algorithm-setup {
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .algorithm-field {
@@ -394,7 +395,7 @@ button {
 }
 
 .algorithm-strip select {
-  width: 6.25rem;
+  width: 7.5rem;
   min-width: 0;
   max-width: 100%;
   text-overflow: ellipsis;
@@ -821,6 +822,14 @@ button {
   color: var(--gold);
 }
 
+.dijkstra-table th[scope='row'] {
+  width: 24%;
+}
+
+.dijkstra-table [data-status='settled'] .mst-edge-weight {
+  color: var(--success);
+}
+
 .mst-matrix th,
 .mst-matrix td {
   padding: 5px 9px;
@@ -850,6 +859,52 @@ button {
 .mst-matrix [data-current='true'] {
   background: var(--current-row);
   color: var(--gold);
+}
+
+.mst-matrix [data-pivot='true'] {
+  background: rgb(224 163 99 / 9%);
+}
+
+.mst-matrix th[data-pivot='true'] {
+  color: var(--gold);
+}
+
+.mst-matrix [data-selected='true'] {
+  background: rgb(126 152 232 / 18%);
+  color: var(--iris);
+}
+
+.mst-matrix [data-negative='true'] {
+  background: rgb(216 100 126 / 20%);
+  color: var(--danger);
+}
+
+.fw-matrix-preview {
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+}
+
+.fw-matrix-preview:focus-visible {
+  outline: 1px solid var(--iris);
+  outline-offset: -2px;
+}
+
+.fw-matrix-compact {
+  font-size: var(--ui-caption);
+}
+
+.fw-matrix-compact th,
+.fw-matrix-compact td {
+  padding: 3px 5px;
+}
+
+.fw-matrix-cell {
+  cursor: pointer;
+}
+
+.fw-matrix-cell:hover {
+  background: var(--control-active);
 }
 
 .mst-edge-weight,

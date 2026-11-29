@@ -5,7 +5,7 @@ import { NODE_RADIUS, type GraphCanvasProps } from './GraphCanvas'
 import { createForceData, sameTopology, type ForceLink, type ForceNode } from './force-data'
 import type { GraphModel } from '../model/graph'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
-import { BACKGROUND, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
+import { BACKGROUND, DIJKSTRA_PATH_COLOR, EDGE_COLOR, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, MST_CANDIDATE_COLOR, MST_START_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { isMstEdgeLabeled, mstEdgeColor } from './mst-highlights'
 
 type View = ForceGraph3DInstance<ForceNode, ForceLink>
@@ -149,7 +149,8 @@ export function GraphCanvas3D(props: Props) {
     let fitFrame = 0
     const nodeHover = createHoverTint<ForceNode>((node) => {
       const { selection, mstHighlights } = latest.current
-      if (mstHighlights?.startNodeId === node.id || (selection?.kind === 'node' && selection.id === node.id)) return null
+      if (mstHighlights?.startNodeId === node.id || mstHighlights?.currentNodeId === node.id ||
+        mstHighlights?.goalNodeId === node.id || (selection?.kind === 'node' && selection.id === node.id)) return null
       return node.accent
     })
     const edgeHover = createHoverTint<ForceLink>((link) => {
@@ -286,7 +287,9 @@ export function GraphCanvas3D(props: Props) {
     if (!view) return
     const isIncident = (link: ForceLink) => selectedKind === 'node' && !mstEdgeColor(mstHighlights, link.id) &&
       (selectedId === endpointId(link.source) || selectedId === endpointId(link.target))
-    view.nodeColor((node) => mstHighlights?.startNodeId === node.id ? MST_START_COLOR :
+    view.nodeColor((node) => mstHighlights?.currentNodeId === node.id ? MST_CANDIDATE_COLOR :
+      mstHighlights?.goalNodeId === node.id ? DIJKSTRA_PATH_COLOR :
+      mstHighlights?.startNodeId === node.id ? MST_START_COLOR :
       selectedKind === 'node' && selectedId === node.id ? SELECTED_EDGE_COLOR : node.accent)
     view.linkWidth((link) => mstEdgeColor(mstHighlights, link.id) ? 1.6 : 0)
     view.linkColor((link) => mstEdgeColor(mstHighlights, link.id) ?? (isIncident(link) ? INCIDENT_EDGE_COLOR :
