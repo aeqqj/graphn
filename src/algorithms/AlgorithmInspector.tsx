@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { GraphModel, GraphNode } from '../graph/model/graph'
 import { algorithmLabels } from './algorithm-modes'
+import { isDijkstraPaperFrame } from './dijkstra-paper/dijkstra-paper'
+import { describeDijkstraPaperStep, DijkstraPaperDetails } from './dijkstra-paper/DijkstraPaperDetails'
 import { DijkstraDetails } from './dijkstra/DijkstraDetails'
 import type { FloydWarshallFrame } from './floyd-warshall/floyd-warshall'
 import { FloydWarshallExplanation, FloydWarshallMatrix } from './floyd-warshall/FloydWarshallDetails'
@@ -21,6 +23,7 @@ const descriptions: Record<GraphAlgorithm, string> = {
   bfs: 'Visit neighbors level by level. Edge weights are ignored.',
   dfs: 'Follow each branch before backtracking. Edge weights are ignored.',
   dijkstra: 'Find the lowest total weight from the start node to every reachable node.',
+  'dijkstra-paper': 'Draw the distance estimates from the source, then branch each time you find a shorter route.',
   'floyd-warshall': 'Find the lowest total weight between every pair of nodes.',
 }
 
@@ -40,6 +43,8 @@ export function AlgorithmInspector({ algorithm, graph, playback, error, searchFr
   const name = (id: string) => names.get(id) ?? id
   const { index, lastIndex, playing } = playback
   const isDijkstra = algorithm === 'dijkstra'
+  const paperFrame = isDijkstraPaperFrame(searchFrame) ? searchFrame : undefined
+  const paperStep = paperFrame && describeDijkstraPaperStep(paperFrame, name)
   const isFloydWarshall = algorithm === 'floyd-warshall'
   const activeNodeId = searchFrame?.activeNodeId
   const complete = searchFrame?.complete || matrixFrame?.complete
@@ -48,6 +53,7 @@ export function AlgorithmInspector({ algorithm, graph, playback, error, searchFr
   if (error) step = 'Negative edge weight'
   else if (!graph.nodes.length) step = 'Add a node to begin'
   else if (!searchFrame && !isFloydWarshall) step = 'Pick a start node'
+  else if (paperStep) step = paperStep.title
   else if (matrixFrame?.negativeCycle) step = 'Negative cycle detected'
   else if (complete) step = isFloydWarshall || isDijkstra ? 'Distances complete' : 'Traversal complete'
   else if (matrixFrame?.comparison) {
@@ -67,16 +73,17 @@ export function AlgorithmInspector({ algorithm, graph, playback, error, searchFr
         <h3 className="wrap-anywhere text-(length:--ui-text) font-medium text-(color:--text) data-[warning=true]:text-(color:--gold)" data-warning={!!error || matrixFrame?.negativeCycle}>{step}</h3>
         {error ? <p>{error}</p> : <>
           {index === 0 && <p>{descriptions[algorithm]}</p>}
-          {searchFrame && <p>{searchFrame.visited.length} of {graph.nodes.length} {isDijkstra ? 'settled' : 'visited'}</p>}
+          {paperStep ? <p>{paperStep.detail}</p> : searchFrame && <p>{searchFrame.visited.length} of {graph.nodes.length} {isDijkstra ? 'settled' : 'visited'}</p>}
           {matrixFrame && <FloydWarshallExplanation frame={matrixFrame} nodes={graph.nodes} />}
         </>}
       </div>
-      {searchFrame && !isDijkstra && <div>
+      {searchFrame && !isDijkstra && !paperFrame && <div>
         <NodeList label="Visit order" ids={searchFrame.visited} name={name} />
         <NodeList label={algorithm === 'dfs' ? 'Stack' : 'Queue'} ids={searchFrame.frontier} name={name} />
       </div>}
       {matrixFrame && <FloydWarshallMatrix nodes={graph.nodes} frame={matrixFrame} />}
       {isDijkstra && searchFrame && <DijkstraDetails nodes={graph.nodes} frame={searchFrame} name={name} />}
+      {paperFrame && <DijkstraPaperDetails nodes={graph.nodes} frame={paperFrame} name={name} />}
     </SimulationPanel>
   )
 }

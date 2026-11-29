@@ -1,8 +1,9 @@
 import type { GraphModel } from '../graph/model/graph.ts'
 import { buildAdjacency } from './adjacency.ts'
 import { buildDijkstraTimeline } from './dijkstra/dijkstra.ts'
+import { buildDijkstraPaperTimeline } from './dijkstra-paper/dijkstra-paper.ts'
 
-export type SearchAlgorithm = 'bfs' | 'dfs' | 'dijkstra'
+export type SearchAlgorithm = 'bfs' | 'dfs' | 'dijkstra' | 'dijkstra-paper'
 export type GraphAlgorithm = SearchAlgorithm | 'floyd-warshall'
 
 export type SearchParent = { nodeId: string; edgeId: string }
@@ -16,8 +17,9 @@ export type SearchFrame = {
   complete: boolean
 }
 
-export function buildSearchTimeline(graph: GraphModel, algorithm: SearchAlgorithm, start: string | null) {
+export function buildSearchTimeline(graph: GraphModel, algorithm: SearchAlgorithm, start: string | null): { frames: SearchFrame[]; error?: string } {
   if (algorithm === 'dijkstra') return buildDijkstraTimeline(graph, start)
+  if (algorithm === 'dijkstra-paper') return buildDijkstraPaperTimeline(graph, start)
   const frames: SearchFrame[] = []
   if (start === null || !graph.nodes.some(({ id }) => id === start)) return { frames }
 
