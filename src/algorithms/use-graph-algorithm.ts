@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { GraphModel } from '../graph/model/graph'
 import type { AlgorithmHighlights } from '../graph/rendering/algorithm-highlights'
+import { isDijkstraPaperFrame } from './dijkstra-paper/dijkstra-paper'
 import { buildFloydWarshallTimeline } from './floyd-warshall/floyd-warshall'
 import { buildSearchTimeline, type GraphAlgorithm } from './graph-algorithms'
 import { usePlayback } from './use-playback'
@@ -21,12 +22,15 @@ export function useGraphAlgorithm(graph: GraphModel, algorithm: GraphAlgorithm |
       if (parent) acceptedEdgeIds.add(parent.edgeId)
     }
     const activeNodeId = searchFrame?.activeNodeId ?? throughNodeId
+    const comparison = isDijkstraPaperFrame(searchFrame) && searchFrame.step.kind === 'compare' ? searchFrame.step : null
+    const improved = comparison !== null && comparison.candidate < comparison.previous
+    const standardCandidate = algorithm === 'dijkstra' && activeNodeId ? searchFrame?.parents.get(activeNodeId)?.edgeId ?? null : null
     return {
       startNodeId,
       activeNodeId,
       acceptedEdgeIds,
-      candidateEdgeId: algorithm === 'dijkstra' && activeNodeId ? searchFrame?.parents.get(activeNodeId)?.edgeId ?? null : null,
-      rejectedEdgeId: null,
+      candidateEdgeId: improved ? comparison.edgeId : standardCandidate,
+      rejectedEdgeId: comparison && !improved ? comparison.edgeId : null,
     }
   }, [algorithm, searchFrame, startNodeId, throughNodeId])
 

@@ -8,6 +8,7 @@ export const algorithmLabels: Record<AlgorithmMode, string> = {
   bfs: 'BFS',
   dfs: 'DFS',
   dijkstra: 'Dijkstra',
+  'dijkstra-paper': 'Dijkstra Paper',
   'floyd-warshall': 'Floyd–Warshall',
   kruskal: 'Kruskal',
   prim: 'Prim',
@@ -15,10 +16,10 @@ export const algorithmLabels: Record<AlgorithmMode, string> = {
 
 export const algorithmGroups = [
   { label: 'Traversal', modes: ['bfs', 'dfs'] },
-  { label: 'Shortest paths', modes: ['dijkstra', 'floyd-warshall'] },
+  { label: 'Shortest paths', modes: ['dijkstra', 'dijkstra-paper', 'floyd-warshall'] },
   { label: 'Spanning trees', modes: ['kruskal', 'prim'] },
 ] as const
 
 export function needsStartNode(mode: AlgorithmMode) {
-  return mode === 'prim' || mode === 'bfs' || mode === 'dfs' || mode === 'dijkstra'
+  return mode === 'prim' || mode === 'bfs' || mode === 'dfs' || mode === 'dijkstra' || mode === 'dijkstra-paper'
 }

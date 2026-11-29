@@ -58,7 +58,7 @@ function App() {
   const [resetSignal, setResetSignal] = useState(0)
   const [fitSignal, setFitSignal] = useState(0)
   const [zoomStep, setZoomStep] = useState(0)
-  const usesWeights = mode === 'dijkstra' || mode === 'floyd-warshall'
+  const usesWeights = mode === 'dijkstra' || mode === 'dijkstra-paper' || mode === 'floyd-warshall'
   const showWeights = weightVisibility ?? usesWeights
   const toggleWeights = useCallback(() => setWeightVisibility((value) => !(value ?? usesWeights)), [usesWeights])
   const togglePaused = useCallback(() => {
