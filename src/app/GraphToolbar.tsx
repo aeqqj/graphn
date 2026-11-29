@@ -57,7 +57,7 @@ export function GraphToolbar({
 }: ToolbarProps) {
   return (
     <header className="toolbar">
-      <img className="wordmark" src="/brand/graphn-logo-dark.svg" alt="graphn" width="373" height="98" />
+      <img className="wordmark" src="/brand/graphn-logo-dark.svg?v=2" alt="graphn" width="381" height="98" />
       <div className="view-tools">
         <div className="workspace-segments" role="group" aria-label="Graph view">
           <button className="tool-button label-button" type="button" aria-pressed={!is3D} aria-label="2D view" onClick={() => changeView(false)}>2D</button>

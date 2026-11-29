@@ -43,7 +43,7 @@ export function StartupIntro() {
   return (
     <div className="startup-intro" style={{ '--intro-duration': `${INTRO_DURATION}ms` } as CSSProperties}
       aria-hidden="true" inert onAnimationEnd={() => setVisible(false)}>
-      <img className="startup-logo" src="/brand/graphn-intro.svg" alt="" width="373" height="98" fetchPriority="high" />
+      <img className="startup-logo" src="/brand/graphn-intro.svg?v=2" alt="" width="381" height="98" fetchPriority="high" />
     </div>
   )
 }

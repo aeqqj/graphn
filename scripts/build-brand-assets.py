@@ -4,7 +4,9 @@
 import base64
 import io
 import math
+import struct
 import subprocess
+import tempfile
 from pathlib import Path
 
 # Build-only packages live in the brand generator's virtual environment.
@@ -21,6 +23,7 @@ SOURCE = ROOT / "scripts" / "brand-source"
 THEMES = {"light": ("#036387", "#8A8A8A", "#171717"), "dark": ("#7DD3FC", "#727272", "#F2F2F2")}
 HIGHLIGHTED = ((16, 69), (46, 39), (75, 68), (110, 33))
 SECONDARY = ((22, 15), (94, 87))
+WORDMARK_LEFT = 143
 
 INTRO_MOTION = """<style>
 .brand-route polyline {
@@ -124,16 +127,38 @@ def mark(accent, muted, y_offset: float = 0):
 
 
 def favicon():
-    accent, _, _ = THEMES["dark"]
+    accent, muted, _ = THEMES["dark"]
     scale = 0.76
-    points = [(50 + (x - 63) * scale, 50 + (y - 51) * scale) for x, y in HIGHLIGHTED]
+    def fit(points):
+        return [(50 + (x - 63) * scale, 50 + (y - 51) * scale) for x, y in points]
+    route = fit(HIGHLIGHTED)
+    branches = fit(SECONDARY)
     return "\n".join((rect(0, 0, 100, 100, "#333333", 22), rect(3, 3, 94, 94, "#171717", 19),
-                      polyline(points, accent, 6.5), circles(points, accent, 6.75)))
+                      polyline((branches[0], route[1]), muted, 4.33),
+                      polyline((route[2], branches[1]), muted, 4.33),
+                      circles(branches, muted, 4.64),
+                      polyline(route, accent, 6.5), circles(route, accent, 6.75)))
 
 
 def rasterize(source, destination, width, height):
     subprocess.run(["rsvg-convert", "--width", str(width), "--height", str(height),
                     "--output", str(destination), str(source)], check=True)
+
+
+def write_ico(source, destination, sizes=(16, 32, 48)):
+    """Pack PNG renditions into an ICO for browsers that still request /favicon.ico."""
+    entries = []
+    payload = b""
+    with tempfile.TemporaryDirectory() as tmp:
+        for size in sizes:
+            png_path = Path(tmp) / f"{size}.png"
+            rasterize(source, png_path, size, size)
+            png = png_path.read_bytes()
+            offset = 6 + 16 * len(sizes) + len(payload)
+            entries.append(struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(png), offset))
+            payload += png
+    header = struct.pack("<HHH", 0, 1, len(sizes))
+    destination.write_bytes(header + b"".join(entries) + payload)
 
 
 def rect(x, y, width, height, color, radius=0):
@@ -173,7 +198,7 @@ def preview_sheet(outlines, logos, logo_width, badge):
 
     body.extend((label("Exports", 18, 32, 652),
                  label(f"Lockups: SVG / PNG at {logo_width} × 98 and {logo_width * 2} × 196", 15, 32, 685),
-                 label("Favicons: SVG / PNG at 16, 32, and 180 px", 15, 32, 713),
+                 label("Favicons: SVG / PNG at 16, 32, and 180 px, plus a multi-size ICO", 15, 32, 713),
                  png(PUBLIC / "apple-touch-icon.png", 936, 649, 64, 64)))
     (BRAND / "preview.svg").write_text(svg(1040, 748, "\n".join(body)), encoding="utf-8")
     rasterize(BRAND / "preview.svg", BRAND / "preview.png", 1040, 748)
@@ -184,7 +209,8 @@ def preview_matrix():
               for suffix in (".svg", ".png", "@2x.png")]
     assets += [("graphn-mark.svg", "light"), ("graphn-mark-dark.svg", "dark"),
                ("../favicon.svg", "light"), ("../favicon-16.png", "light"),
-               ("../favicon-32.png", "light"), ("../apple-touch-icon.png", "light"),
+               ("../favicon-32.png", "light"), ("../favicon.ico", "light"),
+               ("../apple-touch-icon.png", "light"),
                ("preview.svg", "light"), ("preview.png", "light")]
     rows = []
     for source, theme in assets:
@@ -234,10 +260,10 @@ def preview_matrix():
 def main():
     BRAND.mkdir(parents=True, exist_ok=True)
     outlines = Outlines()
-    _, ink_width = outlines.path("graphn", 70, 135, 49)
+    _, ink_width = outlines.path("graphn", 70, WORDMARK_LEFT, 49)
     ink_pixels = math.ceil(ink_width)
-    path, _ = outlines.path("graphn", 70 * ink_pixels / ink_width, 135, 49)
-    width = 135 + ink_pixels + 8
+    path, _ = outlines.path("graphn", 70 * ink_pixels / ink_width, WORDMARK_LEFT, 49)
+    width = WORDMARK_LEFT + ink_pixels + 8
     logos = {}
     for theme, (accent, muted, wordmark) in THEMES.items():
         logo = BRAND / f"graphn-logo-{theme}.svg"
@@ -255,6 +281,7 @@ def main():
     icon.write_text(svg(100, 100, badge), encoding="utf-8")
     for name, size in (("favicon-16", 16), ("favicon-32", 32), ("apple-touch-icon", 180)):
         rasterize(icon, PUBLIC / f"{name}.png", size, size)
+    write_ico(icon, PUBLIC / "favicon.ico")
 
     preview_sheet(outlines, logos, width, badge)
     preview_matrix()
