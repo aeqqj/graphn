@@ -6,10 +6,11 @@ export type TreeData = GraphData<ForceNode, ForceLink>
 export const TREE_LINK_LENGTH = 46
 
 export function updateTreeData(models: ReadonlyMap<string, GraphNode>, edges: readonly GraphEdge[],
-  root: string | null, previous: TreeData, componentRootIds: readonly string[] = []): TreeData {
+  root: string | null, previous: TreeData, componentRootIds: readonly string[] = [], includeAllNodes = false): TreeData {
   const reached = new Set(edges.flatMap(({ source, target }) => [source, target]))
   if (root !== null) reached.add(root)
   for (const id of componentRootIds) reached.add(id)
+  if (includeAllNodes) for (const id of models.keys()) reached.add(id)
   if (previous.links.length === edges.length && previous.links.every(({ id }, i) => id === edges[i].id)
     && previous.nodes.length === reached.size && previous.nodes.every(({ id }) => reached.has(id))) return previous
 
@@ -56,6 +57,7 @@ export function updateTreeData(models: ReadonlyMap<string, GraphNode>, edges: re
     const from = nodes.get(source) ?? seed(source, nodes.get(target))
     if (!nodes.has(target)) seed(target, from)
   }
+  for (const id of reached) if (!nodes.has(id)) seed(id)
   // The force renderer replaces link endpoints with node objects; do not mutate the model.
   return { nodes: [...nodes.values()], links: edges.map((edge) => ({ ...edge })) }
 }

@@ -71,3 +71,13 @@ test('Prim preview retains isolated component roots and removes them when steppi
   assert.deepEqual(back.nodes, first.nodes)
   assert.equal(back.links.length, 1)
 })
+
+test('the completed Kruskal forest includes isolated nodes without losing existing positions', () => {
+  const ab = edge('a', 'b')
+  const partial = updateTreeData(nodes, [ab], null, empty)
+  const completed = updateTreeData(nodes, [ab], null, partial, [], true)
+  assert.deepEqual(completed.nodes.map(({ id }) => id), ['a', 'b', 'c', 'd', 'e'])
+  assert.equal(completed.nodes[0], partial.nodes[0])
+  assert.equal(completed.links.length, 1)
+  assert.deepEqual(updateTreeData(nodes, [ab], null, completed).nodes, partial.nodes)
+})

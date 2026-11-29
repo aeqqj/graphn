@@ -6,7 +6,7 @@ export type MstComparisonRow = {
   sourceId: string
   targetId: string
   weight: number
-  status: 'current' | 'accepted' | 'rejected' | 'eligible' | 'same-component' | 'in-tree' | 'unreached'
+  status: 'current' | 'best' | 'accepted' | 'rejected' | 'eligible' | 'same-component' | 'in-tree' | 'unreached'
   reason: string
 }
 
@@ -15,9 +15,11 @@ export function getMstComparison(
   algorithm: MstAlgorithm,
   frames: readonly MstFrame[],
   frameIndex: number,
+  primComparison?: NonNullable<MstFrame['primComparisons']>[number],
 ): MstComparisonRow[] {
   const frame = frames[frameIndex]
-  const currentId = frame?.edgeId
+  const probe = algorithm === 'prim' && frame?.phase === 'consider' ? primComparison : undefined
+  const currentId = probe?.edgeId ?? frame?.edgeId
   const isDecision = frame?.phase === 'accept' || frame?.phase === 'reject'
   const previous = isDecision ? frames[frameIndex - 1] : undefined
   // Accept frames already include the merge and, for Prim, the newly reached node.
@@ -50,12 +52,16 @@ export function getMstComparison(
       const targetVisited = visited.has(target)
 
       if (id === currentId) {
+        if (probe) return row('current', id === probe.bestEdgeId
+          ? 'This frontier edge is the best candidate so far.'
+          : 'This frontier edge does not beat the best candidate so far.')
         if (algorithm === 'kruskal' && (sameComponent || frame?.phase === 'reject')) return row('current', cycleReason)
         if (!state) return row('current', 'The selection state for this edge is unavailable.')
         return row('current', algorithm === 'kruskal'
           ? 'First remaining edge by weight (ties by edge ID); it joins two components.'
           : 'First edge crossing from the tree to an unreached node by weight (ties by edge ID).')
       }
+      if (id === probe?.bestEdgeId) return row('best', 'Best frontier edge checked so far. Ties are broken by edge ID.')
       if (accepted.has(id)) return row('accepted', 'Accepted in an earlier step.')
       if (rejected.has(id)) return row('rejected', 'Rejected in an earlier step because it would create a cycle.')
 
@@ -65,8 +71,8 @@ export function getMstComparison(
         if (sourceVisited && targetVisited) return row('in-tree', 'Both endpoints are already in the tree.')
         if (!sourceVisited && !targetVisited) return row('unreached', 'Neither endpoint is in the tree, so this edge does not cross the frontier.')
       }
-      if (current && weight > current.weight) return row('eligible', 'Heavier than the current edge.')
-      if (current && weight === current.weight && id > current.id) {
+      if (!probe && current && weight > current.weight) return row('eligible', 'Heavier than the current edge.')
+      if (!probe && current && weight === current.weight && id > current.id) {
         return row('eligible', 'Same weight as the current edge, but its edge ID sorts later.')
       }
       return row('eligible', algorithm === 'kruskal'

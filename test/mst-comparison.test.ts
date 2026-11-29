@@ -59,6 +59,21 @@ test('Kruskal uses engine ID tie order and distinguishes cycle candidates from e
   assert.equal(getMstComparison(parallel, 'kruskal', parallelFrames, 3)[2].status, 'same-component')
 })
 
+test('Prim comparison follows the edge under review and the best edge observed so far', () => {
+  const model = graph(['a', 'b', 'c', 'd'], [['ac', 'a', 'c', 4], ['ad', 'a', 'd', 7], ['ab', 'a', 'b', 2]])
+  const frames = buildMstTimeline(model, 'prim', 'a')
+  const [first, second, third] = frames[1].primComparisons!
+  assert.deepEqual(statuses(getMstComparison(model, 'prim', frames, 1, first)), [
+    ['ab', 'eligible'], ['ac', 'current'], ['ad', 'eligible'],
+  ])
+  const rows = getMstComparison(model, 'prim', frames, 1, second)
+  assert.deepEqual(statuses(rows), [['ab', 'eligible'], ['ac', 'best'], ['ad', 'current']])
+  assert.match(rows[2].reason, /does not beat/)
+  assert.deepEqual(statuses(getMstComparison(model, 'prim', frames, 1, third)), [
+    ['ab', 'current'], ['ac', 'eligible'], ['ad', 'eligible'],
+  ])
+})
+
 test('missing frames still show graph edges without changing input order', () => {
   const model = graph(['a', 'b', 'c'], [['ab', 'a', 'b', 4], ['bc', 'b', 'c', -1]])
   assert.deepEqual(statuses(getMstComparison(model, 'prim', [], 0)), [['bc', 'unreached'], ['ab', 'unreached']])
