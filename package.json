@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@khalidsaidi/topoloom": "0.4.0",
     "@tailwindcss/vite": "latest",
     "3d-force-graph": "^1.80.3",
     "force-graph": "^1.52.1",
