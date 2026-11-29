@@ -4,7 +4,7 @@ import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from '../mode
 import type { GraphPoint, GraphSelection } from '../rendering/GraphCanvas'
 import type { NodePlacement } from '../rendering/force-data'
 
-export type EditTool = 'add' | 'connect' | null
+export type EditTool = 'add' | null
 
 type Options = {
   graph: GraphModel
@@ -17,8 +17,7 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
   const [placement, setPlacement] = useState<NodePlacement | null>(null)
   const [tool, setTool] = useState<EditTool>(null)
   const [editorOpen, setEditorOpen] = useState(false)
-  const [source, setSource] = useState<string | null>(null)
-  const [target, setTarget] = useState('')
+  const [connection, setConnection] = useState<{ source: string; target: string } | null>(null)
   const [nodeName, setNodeName] = useState('')
   const nextNode = useMemo(() => {
     const nodes = addNode(graph).nodes
@@ -35,27 +34,31 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
   const chooseTool = (next: EditTool) => {
     setTool(next)
     setEditorOpen(next !== null)
-    setSource(next === 'connect' ? selectedNode : null)
-    setTarget('')
+    setConnection(null)
     setNodeName('')
     setSelection(null)
     setError('')
-    if (next === 'connect') {
-      setWeight('1')
-      showEdgeWeights()
-    }
   }
-  const connectNodes = (from: string, to: string) => {
-    if (!from || !to) return setError('Choose both endpoints.')
-    if (from === to) return setError('Choose two different nodes.')
+  const openConnection = (source: string, target: string) => {
+    if (source === target) return 'Choose a different node. Esc to cancel.'
+    if (graph.edges.some((edge) => (edge.source === source && edge.target === target) || (edge.source === target && edge.target === source))) {
+      return 'These nodes are already connected. Choose another node.'
+    }
+    setConnection({ source, target })
+    setSelection(null)
+    setWeight('1')
+    setError('')
+    setEditorOpen(true)
+  }
+  const connectNodes = () => {
+    if (!connection) return
     if (!weight.trim() || !Number.isFinite(Number(weight))) return setError('Enter a valid weight.')
-    const next = addEdge(graph, from, to, Number(weight))
-    if (!next) return setError('These nodes are already connected. Choose a different pair.')
+    const next = addEdge(graph, connection.source, connection.target, Number(weight))
+    if (!next) return setError('These nodes cannot be connected.')
     setGraph(next)
+    showEdgeWeights()
     setSelection({ kind: 'edge', id: next.edges[next.edges.length - 1].id })
-    setSource(null)
-    setTarget('')
-    setTool(null)
+    setConnection(null)
     setError('')
     setEditorOpen(false)
   }
@@ -70,16 +73,6 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
       setGraph(next)
       setSelection({ kind: 'node', id })
       setTool(null)
-      return
-    }
-    if (tool === 'connect') {
-      if (hit?.kind !== 'node') return
-      if (!source) {
-        setSource(hit.id)
-        return
-      }
-      setTarget(hit.id)
-      connectNodes(source, hit.id)
       return
     }
     if (choosingStart && hit?.kind === 'node') {
@@ -117,7 +110,8 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
   }
   const clearEditor = useCallback(() => {
     setTool(null)
-    setSource(null)
+    setConnection(null)
+    setEditorOpen(false)
     setSelection(null)
     setError('')
   }, [])
@@ -130,15 +124,17 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
     tool, choosingStart, chooseTool, clearEditor, resetEditor,
     canvas: {
       placement,
-      selection: source ? { kind: 'node' as const, id: source } : selection,
+      selection,
       editing: tool !== null || choosingStart,
+      canConnect: !tool && !editorOpen && graph.nodes.length > 1,
+      onConnect: openConnection,
       onPick: pick,
       onDragNode,
     },
     dialog: {
-      nodes: graph.nodes, tool, editorOpen, selectedEdge, selectedNode, selection, nodeLabel,
-      nodeName, nextNode, source, target, weight, error, chooseTool, connectNodes, saveWeight,
-      removeSelection, setEditorOpen, setNodeName, setSource, setTarget, setWeight, setError,
+      tool, editorOpen, selectedEdge, selectedNode, selection, nodeLabel,
+      nodeName, nextNode, connection, weight, error, chooseTool, connectNodes, saveWeight,
+      removeSelection, setEditorOpen, setNodeName, setWeight, setError,
     },
   }
 }

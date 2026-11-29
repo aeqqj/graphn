@@ -4,6 +4,7 @@ import { edgeWeightFont, nodeLabelFont } from './canvas-fonts'
 import { NODE_RADIUS, ZOOM_STEP, type GraphCanvasProps } from './GraphCanvas'
 import { createForceData, sameTopology, type ForceLink, type ForceNode } from './force-data'
 import type { GraphModel } from '../model/graph'
+import { attachConnectionGesture } from '../editor/connection-gesture'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
 import { BACKGROUND, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { algorithmEdgeColor, algorithmNodeColor, baseEdgeColor, isAlgorithmEdgeLabeled } from './algorithm-highlights'
@@ -148,6 +149,7 @@ export function GraphCanvas3D(props: Props) {
     let instance: View | undefined
     let observer: ResizeObserver | undefined
     let canvas: HTMLCanvasElement | undefined
+    let connection: ReturnType<typeof attachConnectionGesture> | undefined
     let fitFrame = 0
     const nodeHover = createHoverTint<ForceNode>((node) => {
       const { selection, algorithmHighlights } = latest.current
@@ -175,6 +177,26 @@ export function GraphCanvas3D(props: Props) {
         extraRenderers: [labels],
       }) as unknown as View
       instance = next
+      const project = (node: ForceNode) => {
+        const z = node.z ?? 0
+        const camera = next.camera()
+        const m = camera.matrixWorldInverse.elements
+        const depth = -(m[2] * node.x + m[6] * node.y + m[10] * z + m[14])
+        if (depth < camera.near || depth > camera.far) return
+        const radius = NODE_RADIUS * camera.projectionMatrix.elements[5] * host.clientHeight / (2 * depth)
+        return { ...next.graph2ScreenCoords(node.x, node.y, z), radius, depth, id: node.id }
+      }
+      connection = attachConnectionGesture(host, {
+        enabled: () => latest.current.canConnect,
+        locate: (id) => {
+          const node = next.graphData().nodes.find((node) => node.id === id)
+          return node && project(node)
+        },
+        nodeAt: (point, pointerType) => next.graphData().nodes.flatMap((node) => project(node) ?? [])
+          .filter((node) => Math.hypot(node.x - point.x, node.y - point.y) <= Math.max(node.radius, pointerType === 'touch' ? 18 : 0))
+          .sort((a, b) => a.depth - b.depth)[0],
+        onConnect: (from, to) => latest.current.onConnect(from, to),
+      })
       const fitPending = () => {
         if (!pendingFit.current) return
         pendingFit.current = false
@@ -202,9 +224,16 @@ export function GraphCanvas3D(props: Props) {
         .d3AlphaDecay(0.065)
         .d3VelocityDecay(0.52)
         .cooldownTime(1350)
-        .onNodeClick((node) => latest.current.onPick({ kind: 'node', id: node.id }, node))
-        .onLinkClick((link) => latest.current.onPick({ kind: 'edge', id: link.id }, { x: 0, y: 0 }))
+        .onNodeClick((node) => {
+          const hit = { kind: 'node', id: node.id } as const
+          if (!connection?.handlePick(hit)) latest.current.onPick(hit, node)
+        })
+        .onLinkClick((link) => {
+          const hit = { kind: 'edge', id: link.id } as const
+          if (!connection?.handlePick(hit)) latest.current.onPick(hit, { x: 0, y: 0 })
+        })
         .onBackgroundClick((event) => {
+          if (connection?.handlePick(null)) return
           const bounds = host.getBoundingClientRect()
           const camera = next.cameraPosition()
           const { target } = next.controls() as OrbitControls
@@ -212,7 +241,7 @@ export function GraphCanvas3D(props: Props) {
           const point = next.screen2GraphCoords(event.clientX - bounds.left, event.clientY - bounds.top, depth)
           latest.current.onPick(null, point)
         })
-        .onNodeDrag((node) => latest.current.onDragNode(node.id))
+        .onNodeDrag((node) => { connection?.onDrag(); latest.current.onDragNode(node.id) })
         .onEngineTick(fitPending)
         .onEngineStop(fitPending)
       next.d3Force('link')?.distance(120)
@@ -238,6 +267,7 @@ export function GraphCanvas3D(props: Props) {
 
     return () => {
       active = false
+      connection?.dispose()
       nodeHover.dispose()
       edgeHover.dispose()
       cancelAnimationFrame(fitFrame)

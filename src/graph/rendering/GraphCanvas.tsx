@@ -4,6 +4,7 @@ import { edgeWeightFont, loadCanvasFonts, nodeLabelFont, type CanvasFonts } from
 import { configure2DPhysics } from './force-2d'
 import { createForceData, sameTopology, type ForceLink, type ForceNode, type NodePlacement } from './force-data'
 import type { GraphModel } from '../model/graph'
+import { attachConnectionGesture } from '../editor/connection-gesture'
 import { animateIncidentHighlight, createHoverTransition } from './graph-animation'
 import { BACKGROUND, HOVER_COLOR, INCIDENT_EDGE_COLOR, LABEL_COLOR, SELECTED_EDGE_COLOR, mixHexColors } from '../graph-colors'
 import { algorithmEdgeColor, algorithmNodeColor, baseEdgeColor, isAlgorithmEdgeLabeled, type AlgorithmHighlights } from './algorithm-highlights'
@@ -16,6 +17,7 @@ export type GraphCanvasProps = {
   placement: NodePlacement | null
   selection: GraphSelection
   editing: boolean
+  canConnect: boolean
   algorithmHighlights?: AlgorithmHighlights
   paused: boolean
   showWeights: boolean
@@ -25,6 +27,7 @@ export type GraphCanvasProps = {
   zoomStep: number
   onPick: (selection: GraphSelection, point: GraphPoint) => void
   onDragNode: (id: string) => void
+  onConnect: (source: string, target: string) => string | undefined
 }
 
 export const NODE_RADIUS = 8
@@ -40,8 +43,8 @@ function fitView(view: GraphView) {
   if (view.zoom() > 1.35) view.zoom(1.35)
 }
 
-export function GraphCanvas({ graph, placement, selection, editing, algorithmHighlights, paused, showWeights, labelFonts,
-  resetSignal, fitSignal, zoomStep, onPick, onDragNode }: GraphCanvasProps) {
+export function GraphCanvas({ graph, placement, selection, editing, canConnect, algorithmHighlights, paused, showWeights, labelFonts,
+  resetSignal, fitSignal, zoomStep, onPick, onDragNode, onConnect }: GraphCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<GraphView | null>(null)
   const pendingView = useRef<'fit' | Camera | null>(null)
@@ -49,7 +52,7 @@ export function GraphCanvas({ graph, placement, selection, editing, algorithmHig
   const loaded = useRef<{ graph: GraphModel; resetSignal: number } | null>(null)
   const selected = useRef(selection)
   const highlights = useRef(algorithmHighlights)
-  const callbacks = useRef({ onPick, onDragNode })
+  const callbacks = useRef({ onPick, onDragNode, onConnect, canConnect })
   const pausedRef = useRef(paused)
   const weightsRef = useRef(showWeights)
   const fontsRef = useRef(labelFonts)
@@ -60,7 +63,7 @@ export function GraphCanvas({ graph, placement, selection, editing, algorithmHig
 
   selected.current = selection
   highlights.current = algorithmHighlights
-  callbacks.current = { onPick, onDragNode }
+  callbacks.current = { onPick, onDragNode, onConnect, canConnect }
   pausedRef.current = paused
   weightsRef.current = showWeights
   fontsRef.current = labelFonts
@@ -78,7 +81,23 @@ export function GraphCanvas({ graph, placement, selection, editing, algorithmHig
     let fitFrame = 0
 
     const isSelected = (kind: 'node' | 'edge', id: string) => selected.current?.kind === kind && selected.current.id === id
+    const project = (node: ForceNode) => {
+      const scale = view.zoom()
+      const radius = Math.max(NODE_RADIUS * scale, compactView.matches ? 6 : 0) + (isSelected('node', node.id) ? 1.5 * scale : 0)
+      return { ...view.graph2ScreenCoords(node.x, node.y), radius, id: node.id }
+    }
+    const connection = attachConnectionGesture(host, {
+      enabled: () => callbacks.current.canConnect,
+      locate: (id) => {
+        const node = view.graphData().nodes.find((node) => node.id === id)
+        return node && project(node)
+      },
+      nodeAt: (point, pointerType) => view.graphData().nodes.map(project).reverse().find((node) =>
+        Math.hypot(node.x - point.x, node.y - point.y) <= Math.max(node.radius + 1, pointerType === 'touch' || compactView.matches ? 22 : 0)),
+      onConnect: (from, to) => callbacks.current.onConnect(from, to),
+    })
     const pick = (hit: GraphSelection, event: MouseEvent) => {
+      if (connection.handlePick(hit)) return
       const bounds = host.getBoundingClientRect()
       callbacks.current.onPick(hit, view.screen2GraphCoords(event.clientX - bounds.left, event.clientY - bounds.top))
     }
@@ -229,7 +248,7 @@ export function GraphCanvas({ graph, placement, selection, editing, algorithmHig
       .onNodeClick((node, event) => pick({ kind: 'node', id: node.id }, event))
       .onLinkClick((link, event) => pick({ kind: 'edge', id: link.id }, event))
       .onBackgroundClick((event) => pick(null, event))
-      .onNodeDrag((node) => callbacks.current.onDragNode(node.id))
+      .onNodeDrag((node) => { connection.onDrag(); callbacks.current.onDragNode(node.id) })
       .onLinkHover((link) => edgeHover.set(link))
       .onNodeHover((node) => {
         nodeHover.set(node)
@@ -274,6 +293,7 @@ export function GraphCanvas({ graph, placement, selection, editing, algorithmHig
     redrawRef.current = redraw
 
     return () => {
+      connection.dispose()
       nodeHover.dispose()
       edgeHover.dispose()
       cancelAnimationFrame(fitFrame)

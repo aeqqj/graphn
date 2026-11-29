@@ -7,7 +7,6 @@ import type { GraphnSettings } from '../settings/settings'
 type ToolbarProps = {
   is3D: boolean
   settings: GraphnSettings
-  nodeCount: number
   tool: EditTool
   randomize: (options: RandomGraphOptions) => void
   changeView: (is3D: boolean) => void
@@ -53,7 +52,7 @@ function ZoomIcon({ inward }: { inward: boolean }) {
 }
 
 export function GraphToolbar({
-  is3D, settings, nodeCount, tool, randomize, changeView, changeSettings, chooseTool, layout,
+  is3D, settings, tool, randomize, changeView, changeSettings, chooseTool, layout,
 }: ToolbarProps) {
   return (
     <header className="toolbar">
@@ -70,12 +69,6 @@ export function GraphToolbar({
         <button className="tool-button label-button" type="button" aria-label="Add node" aria-pressed={tool === 'add'} onClick={() => chooseTool(tool === 'add' ? null : 'add')}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           <span>Add<span className="wide-tool-label"> node</span></span>
-        </button>
-        <button className="tool-button label-button" type="button" aria-pressed={tool === 'connect'} disabled={nodeCount < 2}
-          title={nodeCount < 2 ? 'Add at least two nodes to connect them' : 'Connect two nodes'}
-          onClick={() => chooseTool(tool === 'connect' ? null : 'connect')}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="6.5" r="2.5" /><path d="m8.3 15.7 7.4-7.4" /></svg>
-          Connect
         </button>
       </div>
       <GraphLayoutTools {...layout} />
