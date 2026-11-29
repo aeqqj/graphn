@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { GraphNode } from '../graph/model/graph'
+import { PLAYBACK_SPEED_RANGE } from '../settings/settings'
 import { Modal } from '../shared/ui/Modal'
+import { RangeInput } from '../shared/ui/RangeInput'
 import { algorithmGroups, algorithmLabels, needsStartNode, type AlgorithmMode } from './algorithm-modes'
 import type { Playback } from './use-playback'
 
@@ -10,6 +12,8 @@ type Props = {
   startNodeId: string | null
   startDisabled: boolean
   playback: Playback
+  playbackSpeed: number
+  onPlaybackSpeedChange: (speed: number) => void
   forwardLabel?: string
   treeOpen: boolean
   onModeChange: (mode: AlgorithmMode) => void
@@ -29,7 +33,7 @@ function PickerOption({ label, selected, onClick }: { label: string; selected: b
 }
 
 export function AlgorithmControls({
-  nodes, mode, startNodeId, startDisabled, playback, forwardLabel = 'Step', treeOpen,
+  nodes, mode, startNodeId, startDisabled, playback, playbackSpeed, onPlaybackSpeedChange, forwardLabel = 'Step', treeOpen,
   onModeChange, onStartChange, toggleTree,
 }: Props) {
   const [picker, setPicker] = useState<'algorithm' | 'start' | null>(null)
@@ -70,7 +74,17 @@ export function AlgorithmControls({
             disabled={index >= lastIndex} onClick={() => seek(index + 1)}>{forwardLabel}</button>
           <button className="tool-button label-button algorithm-play" type="button"
             disabled={index >= lastIndex} onClick={togglePlaying}>{playing ? 'Pause' : 'Play'}</button>
-          <button className="tool-button label-button" type="button" disabled={!playing && index === 0} onClick={restart}>Restart</button>
+          <div className="flex items-center gap-1 max-[940px]:flex-[1_0_max-content]">
+            <button className="tool-button label-button" type="button" disabled={!playing && index === 0} onClick={restart}>Restart</button>
+            {(playing || index > 0) && (
+              <label className="flex w-[7rem] items-center gap-2 px-1">
+                <span className="sr-only">Playback speed</span>
+                <RangeInput {...PLAYBACK_SPEED_RANGE} value={playbackSpeed} aria-valuetext={`${playbackSpeed}×`}
+                  onChange={(event) => onPlaybackSpeedChange(event.currentTarget.valueAsNumber)} />
+                <span className="w-[3.2em] shrink-0 text-end tabular-nums" aria-hidden="true">{playbackSpeed}×</span>
+              </label>
+            )}
+          </div>
         </div>
       )}
       {toggleTree && (

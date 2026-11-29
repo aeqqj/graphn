@@ -116,7 +116,7 @@ function App() {
     <main className="app-shell" style={uiStyle}>
       <div className="graph-workspace" data-mode={mode}>
         <div className="canvas-controls">
-          <GraphToolbar is3D={is3D} settings={settings} nodeCount={graph.nodes.length} tool={editor.tool}
+          <GraphToolbar is3D={is3D} settings={settings} tool={editor.tool}
             layout={{
               paused, showWeights, togglePaused, resetLayout, toggleWeights,
               zoomGraph: (step) => setZoomStep((value) => value + step),
@@ -161,8 +161,8 @@ function App() {
             <div className="canvas-notes">
               <p id="canvas-help" className="canvas-help" data-prompt={choosingStart || !!analysis.error}>
                 {analysis.error ? 'Dijkstra needs nonnegative weights.' : choosingStart ? 'Pick a start node.' : is3D
-                  ? 'Select to edit · Drag to orbit or move nodes · Scroll to zoom'
-                  : 'Select to edit · Drag to pan or move nodes · Scroll to zoom'}
+                   ? 'Hold a node still to connect · Drag to orbit or move nodes · Scroll to zoom'
+                   : 'Hold a node still to connect · Drag to pan or move nodes · Scroll to zoom'}
               </p>
             </div>
           </div>
@@ -170,6 +170,7 @@ function App() {
       </div>
       <AlgorithmControls nodes={graph.nodes} mode={mode} startNodeId={startNodeId} startDisabled={!!analysis.error}
         playback={mstMode ? mst.playback : analysis.playback} forwardLabel={mstMode ? mst.forwardLabel : undefined}
+        playbackSpeed={settings.playbackSpeed} onPlaybackSpeedChange={(playbackSpeed) => changeSettings({ ...settings, playbackSpeed })}
         treeOpen={treeOpen} onModeChange={(next) => {
         changeStart(null)
         setMode(next)

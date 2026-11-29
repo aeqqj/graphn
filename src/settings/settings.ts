@@ -6,10 +6,11 @@ export type GraphnSettings = {
   nodeLabelSize: number
   edgeWeightSize: number
   uiScale: 1 | 1.15 | 1.3
-  playbackSpeed: 0.5 | 1 | 2
+  playbackSpeed: number
 }
 
 export const GRAPH_TEXT_SIZE_RANGE = { min: 75, max: 175 } as const
+export const PLAYBACK_SPEED_RANGE = { min: 0.5, max: 2, step: 0.05 } as const
 
 export const DEFAULT_SETTINGS: GraphnSettings = {
   interfaceFont: 'plex',
@@ -53,7 +54,8 @@ function validateSettings(value: unknown): GraphnSettings {
     nodeLabelSize: validTextSize(nodeLabelSize) ?? legacySize ?? DEFAULT_SETTINGS.nodeLabelSize,
     edgeWeightSize: validTextSize(edgeWeightSize) ?? legacySize ?? DEFAULT_SETTINGS.edgeWeightSize,
     uiScale: uiScale === 1 || uiScale === 1.15 || uiScale === 1.3 ? uiScale : DEFAULT_SETTINGS.uiScale,
-    playbackSpeed: playbackSpeed === 0.5 || playbackSpeed === 1 || playbackSpeed === 2
+    playbackSpeed: typeof playbackSpeed === 'number' &&
+      playbackSpeed >= PLAYBACK_SPEED_RANGE.min && playbackSpeed <= PLAYBACK_SPEED_RANGE.max
       ? playbackSpeed : DEFAULT_SETTINGS.playbackSpeed,
   }
 }

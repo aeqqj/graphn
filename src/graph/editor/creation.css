@@ -285,42 +285,6 @@
   margin: 0;
 }
 
-.connection-endpoints {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-  gap: 10px;
-}
-
-.endpoint-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.step-dot {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--divider);
-  border-radius: 50%;
-  font-size: 11px;
-  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
-}
-
-.step-dot[data-complete='true'] {
-  color: var(--success);
-  border-color: var(--success);
-}
-
-.connection-arrow {
-  display: grid;
-  place-items: center;
-  height: var(--control-size);
-  color: var(--subtle);
-}
-
 .creation-actions,
 .modal-actions {
   display: flex;
@@ -358,12 +322,6 @@
 .tool-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.connection-form .creation-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
 }
 
 .creation-modal .delete-button {
