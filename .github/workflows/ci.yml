@@ -58,8 +58,13 @@ jobs:
               exit 1
             fi
           done
-          if [[ "$DCISM_DEPLOY_PATH" != /* || "$DCISM_DEPLOY_PATH" == / ]]; then
-            echo "::error::DCISM_DEPLOY_PATH must be an absolute path to Graphn's document root."
+          deploy_path="$DCISM_DEPLOY_PATH"
+          while [[ "$deploy_path" == *$'\r' || "$deploy_path" == *$'\n' ]]; do
+            deploy_path=${deploy_path%?}
+          done
+          deploy_path=${deploy_path%/}
+          if [[ "$deploy_path" != /* || "$deploy_path" != *[!/]* || "$deploy_path" == *[[:cntrl:]]* ]]; then
+            echo "::error::DCISM_DEPLOY_PATH must be a single absolute path to Graphn's document root."
             exit 1
           fi
           test -s dist/index.html
@@ -81,18 +86,22 @@ jobs:
             -o ConnectTimeout=15
           )
           target="$DCISM_USER@$DCISM_HOST"
-          printf -v quoted_path '%q' "$DCISM_DEPLOY_PATH"
-          ssh "${ssh_args[@]}" -- "$target" sh -s -- "$quoted_path" <<'REMOTE'
+          ssh "${ssh_args[@]}" -- "$target" '
           set -eu
+          IFS= read -r deploy_path
           if ! command -v rsync >/dev/null; then
-            echo 'rsync is required on the DCISM server.' >&2
+            echo "rsync is required on the DCISM server." >&2
             exit 1
           fi
-          if [ ! -d "$1" ] || [ ! -w "$1" ]; then
-            echo 'The Graphn document root must exist and be writable by the deployment account.' >&2
+          if [ ! -d "$deploy_path" ]; then
+            echo "The Graphn document root does not exist in the SSH session." >&2
             exit 1
           fi
-          REMOTE
+          if [ ! -w "$deploy_path" ]; then
+            echo "The deployment account cannot write to the Graphn document root." >&2
+            exit 1
+          fi
+          ' <<< "$deploy_path"
 
           printf -v ssh_command '%s ' ssh "${ssh_args[@]}"
-          rsync -rtz --secluded-args --delay-updates -e "$ssh_command" -- dist/ "$target:${DCISM_DEPLOY_PATH%/}/"
+          rsync -rtz --secluded-args --delay-updates -e "$ssh_command" -- dist/ "$target:$deploy_path/"
