@@ -609,7 +609,28 @@ button {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   justify-items: end;
   gap: var(--panel-gap);
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-border) transparent;
   pointer-events: none;
+}
+
+.canvas-overlays::-webkit-scrollbar {
+  width: 10px;
+}
+
+.canvas-overlays::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.canvas-overlays::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--control-border);
+  background-clip: padding-box;
+}
+
+.canvas-overlays::-webkit-scrollbar-thumb:hover {
+  background-color: var(--subtle);
 }
 
 .simulation-panel {
@@ -685,7 +706,7 @@ button {
 
 .simulation-panel[data-open='true'] {
   width: var(--panel-width, var(--panel-default-size));
-  height: var(--panel-height, var(--last-details-height, var(--panel-default-size)));
+  height: var(--panel-height, var(--panel-default-size));
   max-height: calc(100cqh - 2 * var(--panel-inset-block));
 }
 
@@ -700,8 +721,8 @@ button {
 }
 
 .simulation-panel.mst-inspector[data-open='true'] {
-  height: var(--panel-height, var(--last-tree-height, var(--panel-default-size)));
-  max-height: 100%;
+  height: var(--panel-height, var(--panel-default-size));
+  max-height: calc(100cqh - 2 * var(--panel-inset-block));
   padding-bottom: 20px;
 }
 
@@ -711,27 +732,25 @@ button {
 }
 
 @container (height > 370px) or (width < 560px) {
-  .canvas-overlays {
-    --panel-space: calc(2 * var(--panel-half-height));
-    --panel-min-height: 150px;
-    --panel-min-share: min(var(--panel-min-height), calc(var(--panel-space) / 2));
-    --tree-row-height: clamp(var(--panel-min-share), calc(var(--panel-space) * var(--tree-split, 0.5)), calc(var(--panel-space) - var(--panel-min-share)));
-  }
-
   .canvas-overlays:has(> .mst-inspector[data-open='true']):has(> .simulation-panel:not(.mst-inspector)[data-open='true']) {
-    --stacked-panels: 1;
-    grid-template-rows: var(--tree-row-height) minmax(0, 1fr);
+    --panel-min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .canvas-overlays:has(> .mst-inspector[data-open='true']):has(> .simulation-panel:not(.mst-inspector)[data-open='true']) > .simulation-panel {
-    height: 100%;
-    max-height: min(100%, var(--paired-panel-limit, var(--panel-default-size)));
+  .canvas-overlays:has(> .mst-inspector[data-open='true']):has(> .simulation-panel:not(.mst-inspector)[data-open='true'])
+    > .simulation-panel {
+    align-self: end;
+    min-height: var(--panel-min-height);
+    max-height: max(var(--panel-min-height), calc(100cqh - 2 * var(--panel-inset-block) - var(--panel-gap) - var(--panel-min-height)));
   }
 
-  .canvas-overlays[data-adjusted-split='true'] {
-    --paired-panel-limit: 100%;
-    --last-tree-height: var(--tree-row-height);
-    --last-details-height: calc(var(--panel-space) - var(--tree-row-height));
+  .canvas-overlays[data-resize-priority='tree'] > .mst-inspector,
+  .canvas-overlays[data-resize-priority='details'] > .simulation-panel:not(.mst-inspector) {
+    flex-shrink: 0;
   }
 }
 

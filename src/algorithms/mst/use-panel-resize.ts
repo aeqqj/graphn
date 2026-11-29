@@ -1,63 +1,98 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { resizePanel, resizeSplit, type PanelKind, type PanelSize, type ResizeEdge } from './panel-size'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { resizePanel, type PanelKind, type PanelSize, type ResizeEdge } from './panel-size'
+
+export type PanelResizePriority = { kind: PanelKind; set: (kind: PanelKind) => void }
 
 type ResizeOverride = Partial<PanelSize>
-type SharedSplit = { treeHeight: number; available: number; minimum: number; previous: number }
-type Drag = { id: number; x: number; y: number; start: PanelSize; previous: ResizeOverride | null; edge: ResizeEdge; split: SharedSplit | null }
+type Drag = {
+  id: number
+  x: number
+  y: number
+  start: PanelSize
+  previous: ResizeOverride | null
+  previousPriority?: PanelKind
+  edge: ResizeEdge
+}
+type DefaultDimensions = 'both' | 'width' | 'height'
 
-export function usePanelResize(kind: PanelKind, onSplitChange?: (ratio: number) => void) {
+const MIN_HEIGHT = 150
+
+export function usePanelResize(kind: PanelKind, open: boolean, priority?: PanelResizePriority) {
   const panelRef = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
+  const wasOpen = useRef(false)
   const [size, setSize] = useState<ResizeOverride | null>(null)
   const [resizing, setResizing] = useState(false)
+  const overlay = () => panelRef.current?.closest<HTMLElement>('.canvas-overlays') ?? null
   const bounds = (): PanelSize => {
     const panel = panelRef.current!
-    const overlay = panel.closest<HTMLElement>('.canvas-overlays')!
-    const grid = getComputedStyle(overlay)
+    const area = overlay()
     const panelStyle = getComputedStyle(panel)
+    const areaStyle = area ? getComputedStyle(area) : null
+    const areaRect = area?.getBoundingClientRect()
+    const maxWidth = Number.parseFloat(panelStyle.maxWidth)
+    const maxHeight = Number.parseFloat(panelStyle.maxHeight)
+    const columns = areaStyle ? Number.parseFloat(areaStyle.gridTemplateColumns) : Number.NaN
     return {
-      width: Number.parseFloat(panelStyle.maxWidth.endsWith('px') ? panelStyle.maxWidth : grid.gridTemplateColumns),
-      height: Number.parseFloat(kind === 'tree' ? grid.gridTemplateRows : panelStyle.maxHeight),
-    }
-  }
-  const readSplit = (): SharedSplit | null => {
-    const overlay = panelRef.current?.closest<HTMLElement>('.canvas-overlays')
-    if (!onSplitChange || !overlay) return null
-    const grid = getComputedStyle(overlay)
-    if (grid.getPropertyValue('--stacked-panels').trim() !== '1') return null
-    const available = overlay.getBoundingClientRect().height - Number.parseFloat(grid.rowGap)
-    if (available <= 0) return null
-    return {
-      available,
-      treeHeight: Number.parseFloat(grid.gridTemplateRows),
-      minimum: Number.parseFloat(grid.getPropertyValue('--panel-min-height')),
-      previous: Number.parseFloat(grid.getPropertyValue('--tree-split')) || 0.5,
+      width: panelStyle.maxWidth.endsWith('px') && Number.isFinite(maxWidth)
+        ? maxWidth
+        : Number.isFinite(columns) ? columns : areaRect?.width ?? panel.getBoundingClientRect().width,
+      height: panelStyle.maxHeight.endsWith('px') && Number.isFinite(maxHeight)
+        ? maxHeight
+        : areaRect?.height ?? panel.getBoundingClientRect().height,
     }
   }
   const currentSize = (): PanelSize => {
     const { width, height } = panelRef.current!.getBoundingClientRect()
     return { width, height }
   }
-  const resize = (start: PanelSize, delta: PanelSize, edge: ResizeEdge, previous: ResizeOverride | null, split: SharedSplit | null) => {
-    const next = resizePanel(start, delta, bounds(), edge, kind)
-    if (split && edge !== 'left') {
-      onSplitChange?.(delta.height ? resizeSplit(split.treeHeight, delta.height, split.available, split.minimum) : split.previous)
+  const measureDefault = (dimensions: DefaultDimensions): PanelSize => {
+    const panel = panelRef.current!
+    const area = overlay()
+    const areaStyle = area ? getComputedStyle(area) : null
+    const areaRect = area?.getBoundingClientRect()
+    const gap = areaStyle ? Number.parseFloat(areaStyle.rowGap) || 0 : 0
+    const defaultHeight = Math.max(MIN_HEIGHT, (areaRect?.height ?? panel.getBoundingClientRect().height) / 2 - gap / 2)
+    const width = panel.style.getPropertyValue('--panel-width')
+    const height = panel.style.getPropertyValue('--panel-height')
+    if (dimensions !== 'height') panel.style.removeProperty('--panel-width')
+    if (dimensions !== 'width') panel.style.removeProperty('--panel-height')
+    const rect = panel.getBoundingClientRect()
+    if (width) panel.style.setProperty('--panel-width', width)
+    if (height) panel.style.setProperty('--panel-height', height)
+    return { width: Math.min(rect.width, defaultHeight), height: defaultHeight }
+  }
+  useLayoutEffect(() => {
+    if (!open) {
+      wasOpen.current = false
+      return
     }
+    if (wasOpen.current) return
+    wasOpen.current = true
+    if (!size) setSize(measureDefault('both'))
+  }, [open, size])
+  const resize = (start: PanelSize, delta: PanelSize, edge: ResizeEdge, previous: ResizeOverride | null) => {
+    const next = resizePanel(start, delta, bounds(), edge, kind)
     return {
       width: delta.width && (edge === 'left' || edge === 'corner') ? next.width : previous?.width,
-      height: !split && delta.height && edge !== 'left' ? next.height : previous?.height,
+      height: delta.height && edge !== 'left' ? next.height : previous?.height,
     }
   }
-  const restore = ({ previous, split }: Drag) => {
+  const restore = ({ previous, previousPriority }: Drag) => {
     setSize(previous)
-    if (split) onSplitChange?.(split.previous)
+    if (previousPriority) priority?.set(previousPriority)
   }
   const reset = (edge: ResizeEdge) => {
-    setSize((previous) => {
-      if (!previous || edge === 'corner') return null
-      return edge === 'left' ? { height: previous.height } : { width: previous.width }
-    })
-    if (edge !== 'left' && readSplit()) onSplitChange?.(0.5)
+    const dimensions: DefaultDimensions = edge === 'left' ? 'width' : edge === 'top' || edge === 'bottom' ? 'height' : 'both'
+    const measured = measureDefault(dimensions)
+    if (!size) {
+      setSize(null)
+      return
+    }
+    const next = { ...size }
+    if (dimensions !== 'height') next.width = measured.width
+    if (dimensions !== 'width') next.height = measured.height
+    setSize(next)
   }
   const finish = (event: PointerEvent<HTMLButtonElement>, cancelled = false) => {
     if (drag.current?.id !== event.pointerId) return
@@ -73,13 +108,20 @@ export function usePanelResize(kind: PanelKind, onSplitChange?: (ratio: number) 
       event.stopPropagation()
       event.currentTarget.focus({ preventScroll: true })
       event.currentTarget.setPointerCapture(event.pointerId)
-      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, start: currentSize(), previous: size, edge, split: readSplit() }
+      drag.current = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, start: currentSize(), previous: size,
+        previousPriority: priority?.kind, edge,
+      }
       setResizing(true)
     },
     onPointerMove(event: PointerEvent<HTMLButtonElement>) {
       const active = drag.current
       if (!active || active.id !== event.pointerId) return
-      setSize(resize(active.start, { width: event.clientX - active.x, height: event.clientY - active.y }, active.edge, active.previous, active.split))
+      const heightDelta = event.clientY - active.y
+      setSize(resize(active.start, { width: event.clientX - active.x, height: heightDelta }, active.edge, active.previous))
+      if (priority && active.edge !== 'left') {
+        priority.set(heightDelta ? kind : active.previousPriority ?? priority.kind)
+      }
     },
     onPointerUp: (event: PointerEvent<HTMLButtonElement>) => finish(event),
     onPointerCancel: (event: PointerEvent<HTMLButtonElement>) => finish(event, true),
@@ -111,7 +153,8 @@ export function usePanelResize(kind: PanelKind, onSplitChange?: (ratio: number) 
       setSize(resize(currentSize(), {
         width: event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0,
         height: event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0,
-      }, edge, size, readSplit()))
+      }, edge, size))
+      if (edge !== 'left' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) priority?.set(kind)
     },
   })
   const sizeStyle = size ? {

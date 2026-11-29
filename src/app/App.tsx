@@ -3,6 +3,7 @@ import { AlgorithmControls } from '../algorithms/AlgorithmControls'
 import { AlgorithmInspector } from '../algorithms/AlgorithmInspector'
 import { needsStartNode, type AlgorithmMode } from '../algorithms/algorithm-modes'
 import { MstDetails, MstInspector } from '../algorithms/mst/MstInspector'
+import type { PanelKind } from '../algorithms/mst/panel-size'
 import { useMstSession } from '../algorithms/mst/use-mst-session'
 import { useGraphAlgorithm } from '../algorithms/use-graph-algorithm'
 import { GraphEditorDialog } from '../graph/editor/GraphEditorDialog'
@@ -37,7 +38,8 @@ function App() {
   const [mode, setMode] = useState<AlgorithmMode>('explore')
   const [startNodeId, setStartNodeId] = useState<string | null>(null)
   const [treeOpen, setTreeOpen] = useState(true)
-  const [treeSplit, setTreeSplit] = useState(0.5)
+  const [resizePriority, setResizePriority] = useState<PanelKind>('tree')
+  const panelResize = { kind: resizePriority, set: setResizePriority }
   const mstMode = mode === 'kruskal' || mode === 'prim' ? mode : null
   const graphAlgorithm = mode === 'explore' || mode === 'kruskal' || mode === 'prim' ? null : mode
   const mst = useMstSession(graph, settings.playbackSpeed, mstMode, startNodeId)
@@ -138,14 +140,13 @@ function App() {
               }} />
             ) : <GraphCanvas key={graphRun} {...canvasProps} />}
             {(mstMode || graphAlgorithm) && (
-              <div className="canvas-overlays" data-adjusted-split={mstMode ? treeSplit !== 0.5 : undefined}
-                style={mstMode ? { '--tree-split': treeSplit } as CSSProperties : undefined}>
+              <div className="canvas-overlays" data-resize-priority={mstMode ? resizePriority : undefined}>
                 {mstMode && <>
                   <MstInspector graph={graph} algorithm={mstMode} startNodeId={startNodeId}
                     frames={frames} index={frameIndex} playing={mst.playback.playing} previewRun={previewRun} primComparison={primComparison}
-                    labelFonts={labelFonts} open={treeOpen} onOpenChange={setTreeOpen} onSplitChange={setTreeSplit} />
+                    labelFonts={labelFonts} open={treeOpen} onOpenChange={setTreeOpen} resizePriority={panelResize} />
                   <MstDetails graph={graph} algorithm={mstMode} frames={frames} index={frameIndex}
-                    previewRun={previewRun} primComparison={primComparison} onSplitChange={setTreeSplit} />
+                    previewRun={previewRun} primComparison={primComparison} resizePriority={panelResize} />
                 </>}
                 {graphAlgorithm && <AlgorithmInspector graph={graph} algorithm={graphAlgorithm} playback={analysis.playback}
                   error={analysis.error} searchFrame={analysis.searchFrame} matrixFrame={analysis.matrixFrame}

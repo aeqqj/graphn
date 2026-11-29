@@ -1,23 +1,23 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { usePanelResize } from './mst/use-panel-resize'
+import { usePanelResize, type PanelResizePriority } from './mst/use-panel-resize'
 
 type Props = {
   label: string
   contentKey?: string
   controls?: ReactNode
   children: ReactNode
+  resizePriority?: PanelResizePriority
   tree?: { open: boolean; onOpenChange: (open: boolean) => void }
-  onSplitChange?: (ratio: number) => void
 }
 
-export function SimulationPanel({ label, contentKey, controls, children, tree, onSplitChange }: Props) {
+export function SimulationPanel({ label, contentKey, controls, children, tree, resizePriority }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const id = useId()
   const contentId = tree ? 'mst-tree-content' : id
   const open = tree?.open ?? detailsOpen
   const setOpen = tree?.onOpenChange ?? setDetailsOpen
-  const { panelRef, sizeStyle, resizing, handleProps } = usePanelResize(tree ? 'tree' : 'details', onSplitChange)
+  const { panelRef, sizeStyle, resizing, handleProps } = usePanelResize(tree ? 'tree' : 'details', open, resizePriority)
   const resizeLabel = tree ? 'tree preview' : 'details'
   return (
     <div ref={panelRef} className={`simulation-panel${tree ? ' mst-inspector' : ''}`} style={sizeStyle} data-open={open} data-resizing={resizing}
@@ -39,7 +39,7 @@ export function SimulationPanel({ label, contentKey, controls, children, tree, o
         {open && children}
       </div>
       {open && <>
-        <button type="button" className="simulation-resize-grip" aria-label={`Resize ${tree ? 'tree preview' : 'simulation details'}`}
+        <button type="button" className="simulation-resize-grip" aria-label={`Resize ${resizeLabel}`}
           title="Drag to resize · Arrow keys to resize · Home to reset" {...handleProps('corner')}>
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <path d="m4 7 3-3M4 12l8-8m-3 8 3-3" />

@@ -6,6 +6,7 @@ import type { GraphEdge, GraphModel } from '../../graph/model/graph'
 import type { MstAlgorithm, MstFrame } from './mst'
 import { getMstComparison, type MstComparisonRow } from './mst-comparison'
 import { MstTreePreview } from './MstTreePreview'
+import type { PanelResizePriority } from './use-panel-resize'
 
 type ComparisonProps = {
   graph: GraphModel
@@ -13,10 +14,10 @@ type ComparisonProps = {
   frames: readonly MstFrame[]
   index: number
   previewRun: number
-  onSplitChange: (ratio: number) => void
 }
 
 type Props = ComparisonProps & {
+  resizePriority: PanelResizePriority
   startNodeId: string | null
   labelFonts: CanvasFonts
   playing: boolean
@@ -41,7 +42,7 @@ function decisionLabel(algorithm: MstAlgorithm, phase: MstFrame['phase'] | undef
     : algorithm === 'prim' ? 'Winner' : 'Considering'
 }
 
-export function MstInspector({ graph, algorithm, startNodeId, frames, index, playing, previewRun, primComparison, labelFonts, open, onOpenChange, onSplitChange }: Props) {
+export function MstInspector({ graph, algorithm, startNodeId, frames, index, playing, previewRun, primComparison, labelFonts, open, onOpenChange, resizePriority }: Props) {
   const frame = frames[index]
   const phase = frame?.phase
   const labels = useMemo(() => new Map(graph.nodes.map(({ id, label }) => [id, label])), [graph.nodes])
@@ -79,7 +80,7 @@ export function MstInspector({ graph, algorithm, startNodeId, frames, index, pla
     : `${components} ${components === 1 ? 'component' : 'components'} · ${merges} ${merges === 1 ? 'merge' : 'merges'}`
 
   return (
-    <SimulationPanel label="Minimum spanning tree" tree={{ open, onOpenChange }} onSplitChange={onSplitChange}>
+    <SimulationPanel label="Minimum spanning tree" tree={{ open, onOpenChange }} resizePriority={resizePriority}>
       {showPreview && (
         <div className="mst-tree-frame">
           <MstTreePreview key={previewRun} graph={graph} acceptedIds={frame.acceptedEdgeIds} startNodeId={startNodeId}
@@ -97,16 +98,19 @@ export function MstInspector({ graph, algorithm, startNodeId, frames, index, pla
   )
 }
 
-type DetailsProps = ComparisonProps & { primComparison?: Props['primComparison'] }
+type DetailsProps = ComparisonProps & {
+  primComparison?: Props['primComparison']
+  resizePriority: PanelResizePriority
+}
 
 const detailViews = ['State', 'Edge comparison', 'Matrix'] as const
 
-export function MstDetails({ graph, algorithm, frames, index, previewRun, primComparison, onSplitChange }: DetailsProps) {
+export function MstDetails({ graph, algorithm, frames, index, previewRun, primComparison, resizePriority }: DetailsProps) {
   const [view, setView] = useState<(typeof detailViews)[number]>('State')
   const frame = frames[index]
 
   return (
-    <SimulationPanel label={view} contentKey={`${view}:${previewRun}`} onSplitChange={onSplitChange} controls={
+    <SimulationPanel label={view} contentKey={`${view}:${previewRun}`} resizePriority={resizePriority} controls={
       <Dropdown className="mst-details-view" label="Simulation detail view" value={view} onChange={setView}
         options={detailViews.map((option) => [option, option] as const)} />
     }>
@@ -181,7 +185,7 @@ function AdjacencyMatrix({ graph, currentEdgeId }: { graph: GraphModel; currentE
   )
 }
 
-function EdgeComparison({ graph, algorithm, frames, index, primComparison }: Omit<DetailsProps, 'previewRun' | 'onSplitChange'>) {
+function EdgeComparison({ graph, algorithm, frames, index, primComparison }: Omit<DetailsProps, 'previewRun' | 'resizePriority'>) {
   const frame = frames[index]
   const phase = frame?.phase
   const decision = decisionLabel(algorithm, phase)
