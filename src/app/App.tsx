@@ -148,8 +148,7 @@ function App() {
                     previewRun={previewRun} primComparison={primComparison} onSplitChange={setTreeSplit} />
                 </>}
                 {graphAlgorithm && <AlgorithmInspector graph={graph} algorithm={graphAlgorithm} playback={analysis.playback}
-                  error={analysis.error} searchFrame={analysis.searchFrame} matrixFrame={analysis.matrixFrame}
-                  previousMatrix={analysis.previousMatrix} />}
+                  error={analysis.error} searchFrame={analysis.searchFrame} matrixFrame={analysis.matrixFrame} />}
               </div>
             )}
           </div>

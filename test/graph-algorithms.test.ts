@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildFloydWarshallTimeline, buildSearchTimeline } from '../src/algorithms/graph-algorithms.ts'
+import { buildFloydWarshallTimeline } from '../src/algorithms/floyd-warshall/floyd-warshall.ts'
+import { buildSearchTimeline } from '../src/algorithms/graph-algorithms.ts'
 import type { GraphModel } from '../src/graph/model/graph.ts'
 
 const graph: GraphModel = {
@@ -48,23 +49,50 @@ test('Dijkstra settles by cost, updates tentative parents, and leaves unreachabl
 })
 
 test('Floyd–Warshall starts with direct edges and finds all-pairs distances', () => {
-  const frames = buildFloydWarshallTimeline(graph)
-  assert.equal(frames[0].distances[0][1], 8)
-  assert.equal(frames[0].distances[0][3], Infinity)
-  assert.equal(frames[3].through, 2)
-  assert.equal(frames[3].distances[0][1], 3)
-  const final = frames.at(-1)
+  const { frameAt, lastIndex } = buildFloydWarshallTimeline(graph)
+  assert.equal(typeof frameAt, 'function')
+  assert.equal(frameAt(0)?.distances[0][1], 8)
+  assert.equal(frameAt(0)?.distances[0][3], Infinity)
+  const final = frameAt(lastIndex)
   assert.equal(final?.distances[0][3], 6)
   assert.equal(final?.distances[3][0], 6)
   assert.equal(final?.distances[4][5], 0)
   assert.equal(final?.distances[0][5], Infinity)
   assert.equal(final?.negativeCycle, false)
-  assert.deepEqual(buildFloydWarshallTimeline({ nodes: [], edges: [] }), [])
+  const empty = buildFloydWarshallTimeline({ nodes: [], edges: [] })
+  assert.equal(empty.lastIndex, -1)
+  assert.equal(empty.frameAt(0), undefined)
+})
+
+test('Floyd–Warshall steps change only the cell being compared and can be replayed backward', () => {
+  const { frameAt, lastIndex } = buildFloydWarshallTimeline(graph)
+  assert.equal(lastIndex, 217)
+
+  // Pass via C, row A, column B. The reverse pair has its own later step.
+  const improved = frameAt(74)
+  assert.equal(improved?.through, 2)
+  assert.deepEqual(improved?.comparison, { from: 0, to: 1, previous: 8, firstLeg: 2, secondLeg: 1, candidate: 3, outcome: 'improved' })
+  assert.equal(improved?.distances[0][1], 3)
+  assert.equal(improved?.distances[1][0], 8)
+  assert.equal(frameAt(79)?.distances[1][0], 3)
+  assert.equal(frameAt(73)?.distances[0][1], 8)
+  assert.equal(improved?.distances[1][0], 8)
+})
+
+test('Floyd–Warshall explains ties, longer routes, and unreachable routes without changing their cells', () => {
+  const { frameAt } = buildFloydWarshallTimeline(graph)
+  assert.equal(typeof frameAt, 'function')
+  assert.equal(frameAt(1)?.comparison?.outcome, 'unchanged') // A → A via A: 0 + 0 = 0
+  assert.equal(frameAt(9)?.comparison?.outcome, 'unchanged') // B → C via A: 8 + 2 > 1 (step 9 is B → C)
+  assert.equal(frameAt(9)?.distances[1][2], 1)
+  assert.deepEqual(frameAt(4)?.comparison, { from: 0, to: 3, previous: Infinity, firstLeg: 0, secondLeg: Infinity, candidate: Infinity, outcome: 'unreachable' })
+  assert.equal(frameAt(4)?.distances[0][3], Infinity)
 })
 
 test('Floyd–Warshall marks only pairs that can pass through a negative cycle', () => {
   const negativeGraph = { ...graph, edges: graph.edges.map((edge) => edge.id === 'ef' ? { ...edge, weight: -2 } : edge) }
-  const frame = buildFloydWarshallTimeline(negativeGraph).at(-1)
+  const { frameAt, lastIndex } = buildFloydWarshallTimeline(negativeGraph)
+  const frame = frameAt(lastIndex)
   assert.equal(frame?.negativeCycle, true)
   assert.equal(frame?.distances[4][5], -Infinity)
   assert.equal(frame?.distances[5][5], -Infinity)
