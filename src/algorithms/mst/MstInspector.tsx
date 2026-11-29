@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import type { CanvasFonts } from '../graph/rendering/canvas-fonts'
-import type { GraphEdge, GraphModel } from '../graph/model/graph'
+import type { CanvasFonts } from '../../graph/rendering/canvas-fonts'
+import type { GraphEdge, GraphModel } from '../../graph/model/graph'
 import type { MstAlgorithm, MstFrame } from './mst'
 import { getMstComparison, type MstComparisonRow } from './mst-comparison'
 import { MstTreePreview } from './MstTreePreview'

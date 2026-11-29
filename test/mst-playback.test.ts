@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { demoGraph } from '../src/graph/model/graph.ts'
-import { buildMstTimeline } from '../src/mst/mst.ts'
-import { buildMstPlayback } from '../src/mst/mst-playback.ts'
+import { buildMstTimeline } from '../src/algorithms/mst/mst.ts'
+import { buildMstPlayback } from '../src/algorithms/mst/mst-playback.ts'
 
 test('Prim plays each check, the winner, then acceptance without changing the tree during checks', () => {
   const frames = buildMstTimeline(demoGraph, 'prim', 'a')

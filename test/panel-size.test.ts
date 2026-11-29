@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resizePanel } from '../src/mst/panel-size.ts'
+import { resizePanel } from '../src/algorithms/mst/panel-size.ts'
 
 test('top-left resize grows towards the pointer and preserves the anchored corner', () => {
   assert.deepEqual(resizePanel({ width: 400, height: 220 }, { width: -80, height: -40 }, { width: 1000, height: 600 }, 'corner'), { width: 480, height: 260 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fitTreeCamera } from '../src/mst/tree-camera.ts'
+import { fitTreeCamera } from '../src/algorithms/mst/tree-camera.ts'
 
 const bounds = { x: [-90, 90] as [number, number], y: [-60, 60] as [number, number] }
 

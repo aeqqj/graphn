@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { GraphModel } from '../graph/model/graph'
-import type { MstHighlights } from '../graph/rendering/mst-highlights'
+import type { GraphModel } from '../../graph/model/graph'
+import type { MstHighlights } from '../../graph/rendering/mst-highlights'
 import { buildMstTimeline, type MstAlgorithm } from './mst'
 import { buildMstPlayback } from './mst-playback'
 

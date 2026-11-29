@@ -1,4 +1,4 @@
-import type { GraphModel } from '../graph/model/graph'
+import type { GraphModel } from '../../graph/model/graph'
 import type { MstAlgorithm, MstFrame } from './mst'
 
 export type MstComparisonRow = {

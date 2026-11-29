@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { GraphModel } from '../src/graph/model/graph.ts'
-import { getMstComparison } from '../src/mst/mst-comparison.ts'
-import { buildMstTimeline } from '../src/mst/mst.ts'
+import { getMstComparison } from '../src/algorithms/mst/mst-comparison.ts'
+import { buildMstTimeline } from '../src/algorithms/mst/mst.ts'
 
 function graph(ids: string[], edges: [id: string, source: string, target: string, weight: number][]): GraphModel {
   return {
