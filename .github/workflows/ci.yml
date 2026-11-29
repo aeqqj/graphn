@@ -1,4 +1,4 @@
-name: Graphn CI
+name: Graphn CI and deployment
 
 on:
   push:
@@ -28,3 +28,71 @@ jobs:
           name: graphn-dist
           path: dist/
           if-no-files-found: error
+
+  deploy:
+    name: Deploy to DCISM
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: graphn-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: graphn-dist
+          path: dist/
+      - name: Sync the tested build
+        shell: bash
+        env:
+          DCISM_HOST: ${{ secrets.DCISM_HOST }}
+          DCISM_PORT: ${{ secrets.DCISM_PORT }}
+          DCISM_USER: ${{ secrets.DCISM_USER }}
+          DCISM_DEPLOY_PATH: ${{ secrets.DCISM_DEPLOY_PATH }}
+          DCISM_SSH_KEY: ${{ secrets.DCISM_SSH_KEY }}
+          DCISM_KNOWN_HOSTS: ${{ secrets.DCISM_KNOWN_HOSTS }}
+        run: |
+          for name in DCISM_HOST DCISM_PORT DCISM_USER DCISM_DEPLOY_PATH DCISM_SSH_KEY DCISM_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          if [[ "$DCISM_DEPLOY_PATH" != /* || "$DCISM_DEPLOY_PATH" == / ]]; then
+            echo "::error::DCISM_DEPLOY_PATH must be an absolute path to Graphn's document root."
+            exit 1
+          fi
+          test -s dist/index.html
+
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/graphn-ssh.XXXXXX")
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DCISM_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DCISM_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          ssh_args=(
+            -p "$DCISM_PORT"
+            -i "$ssh_dir/key"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+          )
+          target="$DCISM_USER@$DCISM_HOST"
+          printf -v quoted_path '%q' "$DCISM_DEPLOY_PATH"
+          ssh "${ssh_args[@]}" -- "$target" sh -s -- "$quoted_path" <<'REMOTE'
+          set -eu
+          if ! command -v rsync >/dev/null; then
+            echo 'rsync is required on the DCISM server.' >&2
+            exit 1
+          fi
+          if [ ! -d "$1" ] || [ ! -w "$1" ]; then
+            echo 'The Graphn document root must exist and be writable by the deployment account.' >&2
+            exit 1
+          fi
+          REMOTE
+
+          printf -v ssh_command '%s ' ssh "${ssh_args[@]}"
+          rsync -rtz --secluded-args --delay-updates -e "$ssh_command" -- dist/ "$target:${DCISM_DEPLOY_PATH%/}/"
