@@ -22,7 +22,7 @@ test('preferences round-trip and default to the Plex Sans/Mono pair', (t) => {
   assert.match(FONT_FAMILIES.plex.text, /IBM Plex Sans/)
   assert.match(FONT_FAMILIES.plex.numbers, /IBM Plex Mono/)
 
-  const settings: GraphnSettings = { interfaceFont: 'system', labelFont: 'mono', nodeLabelSize: 145, edgeWeightSize: 85, uiScale: 1.15, playbackSpeed: 0.5 }
+  const settings: GraphnSettings = { interfaceFont: 'system', labelFont: 'mono', nodeLabelSize: 145, edgeWeightSize: 85, uiScale: 1.15, playbackSpeed: 1.35 }
   saveSettings(settings)
   assert.deepEqual(loadSettings(), settings)
 })

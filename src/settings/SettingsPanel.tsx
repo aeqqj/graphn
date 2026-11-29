@@ -82,11 +82,9 @@ export default function SettingsPanel({ settings, onChange }: SettingsPanelProps
             onChange={(edgeWeightSize) => onChange({ ...settings, edgeWeightSize })} />
           <SettingSelect label="UI size" value={settings.uiScale} options={[[1, '100%'], [1.15, '115%'], [1.3, '130%']]}
             onChange={(uiScale) => onChange({ ...settings, uiScale })} />
-          <SettingSelect label="Playback speed" value={settings.playbackSpeed} options={[[0.5, '0.5×'], [1, '1×'], [2, '2×']]}
-            onChange={(playbackSpeed) => onChange({ ...settings, playbackSpeed })} />
         </div>
         <div className="graphn-settings-actions">
-          <button className="tool-button label-button" type="button" onClick={() => onChange({ ...DEFAULT_SETTINGS })}>
+          <button className="tool-button label-button" type="button" onClick={() => onChange({ ...DEFAULT_SETTINGS, playbackSpeed: settings.playbackSpeed })}>
             Reset defaults
           </button>
           <button className="tool-button label-button primary-button" type="button" onClick={() => dialog.current?.close()}>

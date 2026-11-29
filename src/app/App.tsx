@@ -170,6 +170,7 @@ function App() {
       </div>
       <AlgorithmControls nodes={graph.nodes} mode={mode} startNodeId={startNodeId} startDisabled={!!analysis.error}
         playback={mstMode ? mst.playback : analysis.playback} forwardLabel={mstMode ? mst.forwardLabel : undefined}
+        playbackSpeed={settings.playbackSpeed} onPlaybackSpeedChange={(playbackSpeed) => changeSettings({ ...settings, playbackSpeed })}
         treeOpen={treeOpen} onModeChange={(next) => {
         changeStart(null)
         setMode(next)
