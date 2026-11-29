@@ -1,17 +1,17 @@
 import { useMemo } from 'react'
 import type { GraphModel } from '../graph/model/graph'
 import type { AlgorithmHighlights } from '../graph/rendering/algorithm-highlights'
-import { buildFloydWarshallTimeline, buildSearchTimeline, type GraphAlgorithm } from './graph-algorithms'
+import { buildFloydWarshallTimeline } from './floyd-warshall/floyd-warshall'
+import { buildSearchTimeline, type GraphAlgorithm } from './graph-algorithms'
 import { usePlayback } from './use-playback'
 
 export function useGraphAlgorithm(graph: GraphModel, algorithm: GraphAlgorithm | null, startNodeId: string | null, speed: number) {
   const search = useMemo(() => algorithm && algorithm !== 'floyd-warshall' ? buildSearchTimeline(graph, algorithm, startNodeId) : null,
     [algorithm, graph, startNodeId])
-  const floydWarshall = useMemo(() => algorithm === 'floyd-warshall' ? buildFloydWarshallTimeline(graph) : [], [algorithm, graph])
-  const playback = usePlayback((search?.frames.length ?? floydWarshall.length) - 1, speed, 550)
+  const floydWarshall = useMemo(() => algorithm === 'floyd-warshall' ? buildFloydWarshallTimeline(graph) : null, [algorithm, graph])
+  const playback = usePlayback(floydWarshall?.lastIndex ?? (search?.frames.length ?? 0) - 1, speed, 550)
   const searchFrame = search?.frames[playback.index]
-  const matrixFrame = floydWarshall[playback.index]
-  const previousMatrix = floydWarshall[playback.index - 1]?.distances
+  const matrixFrame = floydWarshall?.frameAt(playback.index)
   const throughNodeId = matrixFrame?.through == null ? null : graph.nodes[matrixFrame.through].id
   const highlights = useMemo<AlgorithmHighlights | undefined>(() => {
     if (!searchFrame && !throughNodeId) return
@@ -30,5 +30,5 @@ export function useGraphAlgorithm(graph: GraphModel, algorithm: GraphAlgorithm |
     }
   }, [algorithm, searchFrame, startNodeId, throughNodeId])
 
-  return { playback, highlights, searchFrame, matrixFrame, previousMatrix, error: search?.error }
+  return { playback, highlights, searchFrame, matrixFrame, error: search?.error }
 }
