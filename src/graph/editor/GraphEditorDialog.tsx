@@ -1,3 +1,4 @@
+import { Dropdown } from '../../shared/ui/Dropdown'
 import { Modal } from '../../shared/ui/Modal'
 import type { useGraphEditor } from './use-graph-editor'
 
@@ -32,19 +33,15 @@ export function GraphEditorDialog({
             connectNodes(source ?? '', target)
           }}>
             <div className="connection-endpoints">
-              <label className="creation-field"><span className="endpoint-label"><span className="step-dot" data-complete={!!source}>1</span> From</span>
-                <select aria-label="From node" value={source ?? ''} onChange={(event) => { setSource(event.target.value || null); setError('') }}>
-                  <option value="">Select…</option>
-                  {nodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}
-                </select>
-              </label>
+              <div className="creation-field"><span className="endpoint-label"><span className="step-dot" data-complete={!!source}>1</span> From</span>
+                <Dropdown label="From node" value={source ?? ''} onChange={(value) => { setSource(value || null); setError('') }}
+                  options={[['', 'Select…'], ...nodes.map(({ id, label }) => [id, label] as const)]} />
+              </div>
               <span className="connection-arrow" aria-hidden="true">→</span>
-              <label className="creation-field"><span className="endpoint-label"><span className="step-dot" data-complete={!!target}>2</span> To</span>
-                <select aria-label="To node" value={target} onChange={(event) => { setTarget(event.target.value); setError('') }}>
-                  <option value="">Select…</option>
-                  {nodes.map((node) => <option key={node.id} value={node.id} disabled={node.id === source}>{node.label}</option>)}
-                </select>
-              </label>
+              <div className="creation-field"><span className="endpoint-label"><span className="step-dot" data-complete={!!target}>2</span> To</span>
+                <Dropdown label="To node" value={target} onChange={(value) => { setTarget(value); setError('') }}
+                  options={[['', 'Select…'], ...nodes.map(({ id, label }) => [id, label, id === source] as const)]} />
+              </div>
             </div>
             <p className="creation-hint">Choose two endpoints and a weight, or pick the nodes directly on the canvas.</p>
             <div className="creation-actions">

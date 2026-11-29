@@ -1,4 +1,6 @@
 import { useId, useRef } from 'react'
+import { Dropdown } from '../shared/ui/Dropdown'
+import { RangeInput } from '../shared/ui/RangeInput'
 import { DEFAULT_SETTINGS, GRAPH_TEXT_SIZE_RANGE, type FontChoice, type GraphnSettings } from './settings'
 import './settings.css'
 
@@ -20,15 +22,10 @@ function SettingSelect<T extends string | number>({ label, value, options, onCha
   onChange: (value: T) => void
 }) {
   return (
-    <label className="graphn-settings-field">
+    <div className="graphn-settings-field">
       <span>{label}</span>
-      <select value={value} onChange={(event) => {
-        const option = options.find(([key]) => String(key) === event.currentTarget.value)
-        if (option) onChange(option[0])
-      }}>
-        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-      </select>
-    </label>
+      <Dropdown label={label} value={value} options={options} onChange={onChange} />
+    </div>
   )
 }
 
@@ -41,7 +38,7 @@ function TextSizeSlider({ label, value, onChange }: {
     <label className="graphn-settings-field">
       <span>{label}</span>
       <span className="graphn-settings-range">
-        <input type="range" {...GRAPH_TEXT_SIZE_RANGE} step={1} value={value}
+        <RangeInput {...GRAPH_TEXT_SIZE_RANGE} step={1} value={value}
           aria-valuetext={`${value}%`}
           onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
         <span aria-hidden="true">{value}%</span>
@@ -92,7 +89,7 @@ export default function SettingsPanel({ settings, onChange }: SettingsPanelProps
           <button className="tool-button label-button" type="button" onClick={() => onChange({ ...DEFAULT_SETTINGS })}>
             Reset defaults
           </button>
-          <button className="tool-button label-button graphn-settings-done" type="button" onClick={() => dialog.current?.close()}>
+          <button className="tool-button label-button primary-button" type="button" onClick={() => dialog.current?.close()}>
             Done
           </button>
         </div>

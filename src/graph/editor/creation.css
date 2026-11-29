@@ -12,11 +12,11 @@
   max-width: none;
   max-height: calc(100dvh - 28px);
   padding: 20px;
-  border: 1px solid var(--divider);
-  border-radius: 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
   color: var(--text);
   background: var(--surface);
-  box-shadow: 0 20px 80px rgb(0 0 0 / 40%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
   font: inherit;
   font-size: var(--ui-text);
   overflow: auto;
@@ -66,6 +66,8 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
 }
 
 .creation-heading h2 {
@@ -102,6 +104,8 @@
 }
 
 .randomizer-fields {
+  display: grid;
+  gap: 16px;
   min-height: 0;
   margin-inline: -4px;
   padding: 4px;
@@ -119,10 +123,9 @@
 
 .randomizer-section {
   min-width: 0;
-  margin: 0 0 10px;
-  padding: 0 0 10px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--divider);
 }
 
 .randomizer-section legend {
@@ -136,8 +139,8 @@
   padding: 3px;
   margin-bottom: 8px;
   border: 1px solid var(--divider);
-  border-radius: 4px;
-  background: var(--overlay);
+  border-radius: var(--control-radius);
+  background: var(--shell);
 }
 
 .segmented-control label {
@@ -164,8 +167,9 @@
 }
 
 .segmented-control input:checked + span {
-  color: var(--text);
-  background: var(--control-active);
+  color: var(--iris);
+  background: var(--selection);
+  box-shadow: inset 0 0 0 1px var(--selection-border);
 }
 
 .segmented-control input:focus-visible + span {
@@ -185,7 +189,10 @@
 
 .randomizer-field {
   display: grid;
+  grid-column: 1 / -1;
   gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
   color: var(--subtle);
 }
 
@@ -200,11 +207,16 @@
   font-family: var(--ui-numbers);
 }
 
-.randomizer-field input {
-  width: 100%;
-  height: 28px;
-  margin: 0;
-  accent-color: var(--iris);
+@media (min-width: 640px) {
+  .randomizer-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .randomizer-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
 }
 
 .node-creation-fields {
@@ -238,12 +250,12 @@
   font-size: var(--ui-caption);
 }
 
-.creation-field :is(input, select) {
+.creation-field input {
   width: 100%;
   min-width: 0;
   height: var(--control-size);
   padding: 0 9px;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--control-border);
   border-radius: var(--control-radius);
   color: var(--text);
   background: var(--overlay);
@@ -252,11 +264,11 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.creation-field :is(input, select):hover {
+.creation-field input:hover {
   border-color: var(--subtle);
 }
 
-.graphn-modal :is(input, select):focus-visible {
+.graphn-modal input:not([type='range']):focus-visible {
   outline: 1px solid var(--iris);
   outline-offset: 2px;
 }
@@ -331,9 +343,15 @@
 
 .tool-button.primary-button {
   padding-inline: 12px;
+  color: var(--iris);
+  background: var(--selection);
+  box-shadow: inset 0 0 0 1px var(--selection-border);
+  font-weight: 500;
+}
+
+.tool-button.primary-button:not(:disabled):is(:hover, :focus-visible) {
   color: var(--text);
-  background: var(--control-active);
-  border: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--selection) 85%, var(--iris));
 }
 
 .primary-button:disabled,
@@ -379,8 +397,7 @@
     margin: -6px -6px 0 0;
   }
 
-  .graphn-modal :is(.creation-field input, .creation-field select),
-  .graphn-settings select {
+  .graphn-modal .creation-field input {
     font-size: 16px;
   }
 

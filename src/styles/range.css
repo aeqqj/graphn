@@ -1,0 +1,67 @@
+.range-control {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-size);
+  margin: 0;
+  cursor: pointer;
+}
+
+.range-control:focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+  border-radius: var(--control-radius);
+}
+
+.range-control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: none) {
+  .range-control {
+    --range-track-fill: linear-gradient(to right, var(--iris) var(--range-progress), var(--overlay) var(--range-progress));
+    appearance: none;
+    background: transparent;
+  }
+
+  .range-control::-webkit-slider-runnable-track {
+    height: 6px;
+    border: 1px solid var(--control-border);
+    border-radius: 2px;
+    background: var(--range-track-fill);
+  }
+
+  .range-control::-moz-range-track {
+    height: 4px;
+    border: 1px solid var(--control-border);
+    border-radius: 2px;
+    background: var(--range-track-fill);
+  }
+
+  .range-control::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 16px;
+    margin-top: -6px;
+    border: 1px solid var(--shell);
+    border-radius: var(--control-radius);
+    background: var(--iris);
+  }
+
+  .range-control::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 14px;
+    height: 16px;
+    border: 1px solid var(--shell);
+    border-radius: var(--control-radius);
+    background: var(--iris);
+  }
+
+  .range-control:not(:disabled):active::-webkit-slider-thumb {
+    background: var(--text);
+  }
+
+  .range-control:not(:disabled):active::-moz-range-thumb {
+    background: var(--text);
+  }
+}

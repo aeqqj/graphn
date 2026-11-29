@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { Dropdown } from '../../shared/ui/Dropdown'
 import { Modal } from '../../shared/ui/Modal'
+import { RangeInput } from '../../shared/ui/RangeInput'
 import type { RandomGraphOptions } from '../model/random-graph'
 
 type Props = { onGenerate: (options: RandomGraphOptions) => void }
 
 export function GraphRandomizer({ onGenerate }: Props) {
+  const densityId = useId()
   const [open, setOpen] = useState(false)
   const [countMode, setCountMode] = useState<'fixed' | 'range'>('fixed')
   const [nodeCount, setNodeCount] = useState(8)
@@ -47,17 +50,16 @@ export function GraphRandomizer({ onGenerate }: Props) {
                 <label className="creation-field">Minimum weight<input type="number" min={-999} max={999} required value={Number.isNaN(weightMin) ? '' : weightMin} onChange={(event) => setWeightMin(event.currentTarget.valueAsNumber)} /></label>
                 <label className="creation-field">Maximum weight<input type="number" min={Number.isFinite(weightMin) ? weightMin : -999} max={999} required value={Number.isNaN(weightMax) ? '' : weightMax} onChange={(event) => setWeightMax(event.currentTarget.valueAsNumber)} /></label>
               </div>
-              <label className="creation-field distribution-field">Distribution
-                <select aria-label="Weight distribution" value={weightDistribution} onChange={(event) => setWeightDistribution(event.target.value as typeof weightDistribution)}>
-                  <option value="uniform">Uniform</option>
-                  <option value="triangular">Middle-weighted</option>
-                </select>
-              </label>
+              <div className="creation-field distribution-field">Distribution
+                <Dropdown label="Weight distribution" value={weightDistribution} onChange={setWeightDistribution}
+                  options={[['uniform', 'Uniform'], ['triangular', 'Middle-weighted']]} />
+              </div>
             </fieldset>
-            <label className="randomizer-field">
-              <span>Connection density <output>{density}%</output></span>
-              <input type="range" min={0} max={100} step={5} value={density} onChange={(event) => setDensity(event.currentTarget.valueAsNumber)} />
-            </label>
+            <div className="randomizer-field">
+              <span><label htmlFor={densityId}>Connection density</label> <output aria-hidden="true">{density}%</output></span>
+              <RangeInput id={densityId} min={0} max={100} step={5} value={density} aria-valuetext={`${density}%`}
+                onChange={(event) => setDensity(event.currentTarget.valueAsNumber)} />
+            </div>
           </div>
           <div className="randomizer-actions">
             <p className="creation-hint">Replaces the current graph.</p>

@@ -1,13 +1,14 @@
 .graphn-settings {
   inset: 0;
-  width: min(24rem, calc(100% - 2rem));
+  width: var(--wide-modal-width);
+  max-width: none;
   max-height: calc(100% - 2rem);
   margin: auto;
   padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--divider);
-  border-radius: var(--control-radius);
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
   color: var(--text);
   background: var(--surface);
   font: inherit;
@@ -21,6 +22,8 @@
 
 .graphn-settings h2 {
   margin: 0 0 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--divider);
   font-size: 1.15em;
   font-weight: 700;
 }
@@ -39,36 +42,14 @@
   align-items: center;
 }
 
-.graphn-settings select {
-  min-width: 0;
-  min-height: var(--control-size);
-  padding: 0 8px;
-  border: 1px solid var(--divider);
-  border-radius: var(--control-radius);
-  color: var(--text);
-  background: var(--overlay);
-  font: inherit;
-}
-
 .graphn-settings-range {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4ch;
   align-items: center;
   gap: 8px;
   text-align: end;
+  font-family: var(--ui-numbers, monospace);
   font-variant-numeric: tabular-nums;
-}
-
-.graphn-settings-range input {
-  width: 100%;
-  min-width: 0;
-  height: var(--control-size);
-  accent-color: var(--iris);
-}
-
-.graphn-settings :is(select, input[type='range']):focus-visible {
-  outline: 1px solid var(--iris);
-  outline-offset: 2px;
 }
 
 .graphn-settings-actions {
@@ -80,8 +61,17 @@
   border-top: 1px solid var(--divider);
 }
 
-.graphn-settings .graphn-settings-done {
-  color: var(--text);
+@media (min-width: 640px) {
+  .graphn-settings-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+  }
+
+  .graphn-settings-field {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 
 @media (max-width: 380px) {

@@ -95,3 +95,105 @@
     transition: none;
   }
 }
+
+.dropdown-control {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-size);
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--shell);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ui-text);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.dropdown-control > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-control svg,
+.dropdown-option svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--subtle);
+}
+
+.dropdown-control:hover {
+  border-color: var(--subtle);
+  background: var(--overlay);
+}
+
+.dropdown-control[aria-expanded='true'] {
+  border-color: var(--selection-border);
+}
+
+.dropdown-control[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.dropdown-control:focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+}
+
+.dropdown-list {
+  position: fixed;
+  z-index: 10;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  font-size: var(--ui-text);
+  pointer-events: auto;
+}
+
+.dropdown-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control-size);
+  padding: 6px 8px;
+  border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.dropdown-option:not([aria-disabled='true']):where(:hover, [data-active='true']) {
+  box-shadow: inset 0 0 0 1px var(--control-border);
+  background-color: var(--overlay);
+}
+
+.dropdown-option[aria-selected='true'] {
+  background-color: var(--selection);
+  color: var(--iris);
+}
+
+.dropdown-option[aria-selected='true'] svg {
+  color: currentColor;
+}
+
+.dropdown-option[aria-disabled='true'] {
+  color: var(--subtle);
+  opacity: 0.5;
+  cursor: default;
+}

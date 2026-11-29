@@ -35,17 +35,24 @@
 }
 
 :root {
-  --text: #cdcdcd;
-  --subtle: #90a0b5;
-  --iris: #7e98e8;
-  --danger: #d8647e;
+  --text: #f2f2f2;
+  --subtle: #a3a3a3;
+  --iris: #7dd3fc;
+  --selection: color-mix(in srgb, var(--iris) 10%, var(--shell));
+  --selection-border: color-mix(in srgb, var(--iris) 45%, var(--shell));
+  --danger: #fb2c36;
   --gold: #e0a363;
-  --success: #b4d4cf;
-  --surface: #131314;
-  --overlay: #1c1c24;
-  --current-row: #252530;
-  --divider: #2b2b30;
-  --control-radius: 2px;
+  --success: #34d399;
+  --surface: #171717;
+  --canvas: #101010;
+  --shell: #121212;
+  --overlay: #202020;
+  --current-row: #1c1c1c;
+  --divider: #2e2e2e;
+  --control-border: #333333;
+  --control-radius: 3px;
+  --panel-radius: 5px;
+  --wide-modal-width: min(800px, calc(100% - 16px));
   --control-hover: rgb(255 255 255 / 4%);
   --control-active: rgb(255 255 255 / 10%);
   --duration-fast: 120ms;
@@ -56,9 +63,13 @@
   color-scheme: dark;
   font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
   color: var(--text);
-  background: #101010;
+  background: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+.graphn-modal.randomizer-modal {
+  width: var(--wide-modal-width);
 }
 
 html,
