@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createForceData, sameTopology } from '../src/graph/rendering/force-data.ts'
-import { addEdge, addNode, deleteNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
+import { addEdge, addNode, deleteNode, renameNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
 import { demoGraph } from '../src/graph/model/graph.ts'
 
 test('force-graph gets its own mutable nodes and links, not the weighted model', () => {
@@ -69,8 +69,9 @@ test('3D data starts with depth and preserves a newly placed node’s world coor
   assert.deepEqual(next.nodes.at(-1), { ...node, x: 12, y: -6, z: 25 })
 })
 
-test('weight edits do not require the force engine to reload topology', () => {
+test('weight and label edits do not require the force engine to reload topology', () => {
   assert.ok(sameTopology(demoGraph, setEdgeWeight(demoGraph, 'ab', 0)!))
+  assert.ok(sameTopology(demoGraph, renameNode(demoGraph, 'a', 'Start')!))
   assert.ok(!sameTopology(demoGraph, addNode(demoGraph)))
   assert.ok(!sameTopology(demoGraph, addEdge(demoGraph, 'a', 'd', 0)!))
 })

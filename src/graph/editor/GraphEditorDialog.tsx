@@ -6,7 +6,7 @@ type Props = ReturnType<typeof useGraphEditor>['dialog']
 
 export function GraphEditorDialog({
   tool, editorOpen, selectedEdge, selectedNode, selection, nodeLabel,
-  nodeName, nextNode, connection, weight, error, chooseTool, connectNodes, saveWeight,
+  nodeName, nextNode, connection, weight, error, chooseTool, connectNodes, saveNodeName, saveWeight,
   removeSelection, setEditorOpen, setNodeName, setWeight, setError,
 }: Props) {
   return (
@@ -48,7 +48,16 @@ export function GraphEditorDialog({
             </label>
             <button className="tool-button label-button primary-button" type="submit">Save weight</button>
           </form>}
-          {selectedNode && <p className="creation-hint">Drag to move this node. Hold it still for {CONNECTION_HOLD_MS / 1000} seconds to start a connection.</p>}
+          {selectedNode && <>
+            <form className="creation-actions" noValidate onSubmit={(event) => { event.preventDefault(); saveNodeName() }}>
+              <label className="creation-field">Node label
+                <input aria-label="Node label" type="text" value={nodeName} maxLength={40}
+                  onChange={(event) => { setNodeName(event.target.value); setError('') }} />
+              </label>
+              <button className="tool-button label-button primary-button" type="submit">Save name</button>
+            </form>
+            <p className="creation-hint">Drag to move this node. Hold it still for {CONNECTION_HOLD_MS === 1000 ? '1 second' : `${CONNECTION_HOLD_MS / 1000} seconds`} to start a connection.</p>
+          </>}
           {selection && <button className="tool-button label-button delete-button" type="button" onClick={removeSelection}>Delete {selection.kind}</button>}
           {error && <p className="editor-error" role="alert">{error}</p>}
       </Modal>

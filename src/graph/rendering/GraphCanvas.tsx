@@ -321,7 +321,9 @@ export function GraphCanvas({ graph, placement, selection, editing, canConnect, 
       pendingView.current ??= { ...view.centerAt(), zoom: view.zoom() }
       view.warmupTicks(0).graphData(createForceData(graph, view.graphData(), placement))
     } else {
-      // Weight is a label and model cost, not a force parameter.
+      // Labels and weights are display/model metadata, not force parameters.
+      const labels = new Map(graph.nodes.map(({ id, label }) => [id, label]))
+      for (const node of view.graphData().nodes) node.label = labels.get(node.id)!
       const weights = new Map(graph.edges.map(({ id, weight }) => [id, weight]))
       for (const link of view.graphData().links) link.weight = weights.get(link.id)!
       redrawRef.current?.()

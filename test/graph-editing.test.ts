@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addEdge, addNode, deleteEdge, deleteNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
+import { addEdge, addNode, deleteEdge, deleteNode, renameNode, setEdgeWeight } from '../src/graph/model/graph-editing.ts'
 import { demoGraph } from '../src/graph/model/graph.ts'
 
 test('adding nodes keeps existing IDs and assigns unique short labels', () => {
@@ -51,6 +51,18 @@ test('editing a weight preserves the edge ID, endpoints, and original graph', ()
   assert.equal(demoGraph.edges[0].weight, 4)
   assert.equal(setEdgeWeight(demoGraph, 'missing', 0), null)
   assert.equal(setEdgeWeight(demoGraph, 'ab', Infinity), null)
+})
+
+test('renaming a node trims the label, preserves ID and edges, and rejects blank or unknown nodes', () => {
+  const renamed = renameNode(demoGraph, 'a', '  Source  ')
+  assert.ok(renamed)
+  assert.deepEqual(renamed.nodes[0], { ...demoGraph.nodes[0], label: 'Source' })
+  assert.equal(renamed.nodes[1], demoGraph.nodes[1])
+  assert.equal(renamed.edges, demoGraph.edges)
+  assert.equal(demoGraph.nodes[0].label, 'A')
+  assert.equal(renameNode(demoGraph, 'a', 'A'), demoGraph)
+  assert.equal(renameNode(demoGraph, 'a', '   '), null)
+  assert.equal(renameNode(demoGraph, 'missing', 'Start'), null)
 })
 
 test('deleting a node removes incoming and outgoing edges; deleting an edge keeps both nodes', () => {

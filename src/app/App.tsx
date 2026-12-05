@@ -9,6 +9,7 @@ import { useGraphAlgorithm } from '../algorithms/use-graph-algorithm'
 import { GraphEditorDialog } from '../graph/editor/GraphEditorDialog'
 import { useGraphEditor } from '../graph/editor/use-graph-editor'
 import type { GraphModel } from '../graph/model/graph'
+import { renameNode } from '../graph/model/graph-editing'
 import { generateRandomGraph, type RandomGraphOptions } from '../graph/model/random-graph'
 import { GraphCanvas, type GraphCanvasProps } from '../graph/rendering/GraphCanvas'
 import { GraphCanvas3D } from '../graph/rendering/GraphCanvas3D'
@@ -71,9 +72,16 @@ function App() {
     changeStart(null)
     updateGraph(next)
   }
+  const renameGraphNode = (id: string, label: string) => {
+    const next = renameNode(graph, id, label)
+    if (!next) return false
+    updateGraph(next)
+    return true
+  }
   const editor = useGraphEditor({
     graph,
     setGraph,
+    onRenameNode: renameGraphNode,
     showEdgeWeights: () => setWeightVisibility(true),
     onChooseStart: needsStartNode(mode) && startNodeId === null && !analysis.error ? changeStart : undefined,
   })
@@ -149,7 +157,8 @@ function App() {
                     previewRun={previewRun} primComparison={primComparison} resizePriority={panelResize} />
                 </>}
                 {graphAlgorithm && <AlgorithmInspector graph={graph} algorithm={graphAlgorithm} playback={analysis.playback}
-                  error={analysis.error} searchFrame={analysis.searchFrame} matrixFrame={analysis.matrixFrame} />}
+                  error={analysis.error} searchFrame={analysis.searchFrame} matrixFrame={analysis.matrixFrame}
+                  onRenameNode={renameGraphNode} />}
               </div>
             )}
           </div>
