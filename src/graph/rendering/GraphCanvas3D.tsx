@@ -293,6 +293,8 @@ export function GraphCanvas3D(props: Props) {
     } else if (!sameTopology(previous.graph, graph)) {
       view.warmupTicks(0).graphData(createForceData(graph, view.graphData(), placement, 3))
     } else {
+      const labels = new Map(graph.nodes.map(({ id, label }) => [id, label]))
+      for (const node of view.graphData().nodes) node.label = labels.get(node.id)!
       const weights = new Map(graph.edges.map(({ id, weight }) => [id, weight]))
       for (const link of view.graphData().links) link.weight = weights.get(link.id)!
     }

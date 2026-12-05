@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildSearchTimeline } from '../src/algorithms/graph-algorithms.ts'
 import type { DijkstraPaperFrame } from '../src/algorithms/dijkstra-paper/dijkstra-paper.ts'
+import { renameNode } from '../src/graph/model/graph-editing.ts'
 import type { GraphModel } from '../src/graph/model/graph.ts'
 
 const graph: GraphModel = {
@@ -56,4 +57,17 @@ test('Paper branches from the settled copy and keeps superseded estimates for Ba
     { nodeId: '4', parent: 7, distance: 60 },
   ])
   assert.equal(frames[3].paperNodes.length, 7)
+})
+
+test('renaming a node preserves Dijkstra and Dijkstra Paper timelines', () => {
+  const renamed = renameNode(graph, '0', 'Start')
+  assert.ok(renamed)
+  assert.deepEqual(
+    buildSearchTimeline(renamed, 'dijkstra', '0').frames,
+    buildSearchTimeline(graph, 'dijkstra', '0').frames,
+  )
+  assert.deepEqual(
+    buildSearchTimeline(renamed, 'dijkstra-paper', '0').frames,
+    buildSearchTimeline(graph, 'dijkstra-paper', '0').frames,
+  )
 })

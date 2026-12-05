@@ -36,6 +36,15 @@ export function addEdge(graph: GraphModel, source: string, target: string, weigh
   return { ...graph, edges: [...graph.edges, { id: `edge-${index}`, source, target, weight }] }
 }
 
+/** Returns null for a blank label or unknown node ID. */
+export function renameNode(graph: GraphModel, id: string, label: string): GraphModel | null {
+  const trimmed = label.trim()
+  const current = graph.nodes.find((node) => node.id === id)
+  if (!trimmed || !current) return null
+  if (current.label === trimmed) return graph
+  return { ...graph, nodes: graph.nodes.map((node) => node.id === id ? { ...node, label: trimmed } : node) }
+}
+
 /** Returns null for a non-finite weight or unknown edge ID. */
 export function setEdgeWeight(graph: GraphModel, id: string, weight: number): GraphModel | null {
   if (!Number.isFinite(weight) || !graph.edges.some((edge) => edge.id === id)) return null

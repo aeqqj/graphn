@@ -1,4 +1,4 @@
-export const CONNECTION_HOLD_MS = 2000
+export const CONNECTION_HOLD_MS = 1000
 export const CONNECTION_DRAG_SLOP = 4
 
 export function createConnectionHold(start: number, x: number, y: number) {

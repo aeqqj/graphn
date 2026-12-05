@@ -17,6 +17,7 @@ type Props = {
   error?: string
   searchFrame?: SearchFrame
   matrixFrame?: FloydWarshallFrame
+  onRenameNode: (id: string, label: string) => boolean
 }
 
 const descriptions: Record<GraphAlgorithm, string> = {
@@ -38,7 +39,7 @@ function NodeList({ label, ids, name }: { label: string; ids: readonly string[];
   )
 }
 
-export function AlgorithmInspector({ algorithm, graph, playback, error, searchFrame, matrixFrame }: Props) {
+export function AlgorithmInspector({ algorithm, graph, playback, error, searchFrame, matrixFrame, onRenameNode }: Props) {
   const names = useMemo(() => new Map(graph.nodes.map(({ id, label }) => [id, label])), [graph.nodes])
   const name = (id: string) => names.get(id) ?? id
   const { index, lastIndex, playing } = playback
@@ -82,8 +83,8 @@ export function AlgorithmInspector({ algorithm, graph, playback, error, searchFr
         <NodeList label={algorithm === 'dfs' ? 'Stack' : 'Queue'} ids={searchFrame.frontier} name={name} />
       </div>}
       {matrixFrame && <FloydWarshallMatrix nodes={graph.nodes} frame={matrixFrame} />}
-      {isDijkstra && searchFrame && <DijkstraDetails nodes={graph.nodes} frame={searchFrame} name={name} />}
-      {paperFrame && <DijkstraPaperDetails nodes={graph.nodes} frame={paperFrame} name={name} />}
+      {isDijkstra && searchFrame && <DijkstraDetails nodes={graph.nodes} frame={searchFrame} name={name} onRenameNode={onRenameNode} />}
+      {paperFrame && <DijkstraPaperDetails nodes={graph.nodes} frame={paperFrame} name={name} onRenameNode={onRenameNode} />}
     </SimulationPanel>
   )
 }

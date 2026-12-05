@@ -1,9 +1,19 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { GraphNode } from '../../graph/model/graph'
 import { formatDistance } from '../format-distance'
+import { InlineNodeRenameInput } from '../InlineNodeRenameInput'
 import type { DijkstraPaperFrame, PaperNode } from './dijkstra-paper'
 
-type Props = { nodes: GraphNode[]; frame: DijkstraPaperFrame; name: (id: string) => string }
+type Props = {
+  nodes: GraphNode[]
+  frame: DijkstraPaperFrame
+  name: (id: string) => string
+  onRenameNode: (id: string, label: string) => boolean
+}
+
+type PaperEdit =
+  | { source: 'checklist'; nodeId: string }
+  | { source: 'diagram'; nodeId: string; paperIndex: number }
 
 export function describeDijkstraPaperStep(frame: DijkstraPaperFrame, name: Props['name']) {
   const { step, activeNodeId } = frame
@@ -62,9 +72,12 @@ function layoutPaper(nodes: readonly PaperNode[]) {
   return { positions, width, height }
 }
 
-export function DijkstraPaperDetails({ nodes, frame, name }: Props) {
+export function DijkstraPaperDetails({ nodes, frame, name, onRenameNode }: Props) {
   const svgId = useId()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const checklistRefs = useRef(new Map<string, HTMLButtonElement>())
+  const diagramRefs = useRef(new Map<number, SVGGElement>())
+  const [editing, setEditing] = useState<PaperEdit | null>(null)
   const settled = new Set(frame.visited)
   const comparison = frame.step.kind === 'compare' ? frame.step : undefined
   const latest = new Map(frame.paperNodes.map(({ nodeId }, i) => [nodeId, i]))
@@ -72,6 +85,12 @@ export function DijkstraPaperDetails({ nodes, frame, name }: Props) {
   const focusId = comparison?.target ?? frame.activeNodeId
   const focusIndex = focusId === null ? undefined : latest.get(focusId)
   const focusX = focusIndex === undefined ? undefined : positions[focusIndex].x
+  const activeEdit = editing && nodes.some(({ id }) => id === editing.nodeId) ? editing : null
+  const diagramEditPos = activeEdit?.source === 'diagram'
+    ? (frame.paperNodes[activeEdit.paperIndex]?.nodeId === activeEdit.nodeId
+        ? positions[activeEdit.paperIndex]
+        : latest.has(activeEdit.nodeId) ? positions[latest.get(activeEdit.nodeId)!] : undefined)
+    : undefined
 
   useEffect(() => {
     const scroll = scrollRef.current
@@ -84,53 +103,117 @@ export function DijkstraPaperDetails({ nodes, frame, name }: Props) {
     <>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-y border-(--divider) px-[14px] py-2 text-(length:--ui-caption)">
         <span className="text-(color:--subtle)">Settled:</span>
-        <ol className="flex flex-wrap gap-2" aria-label="Settled checklist">
-          {nodes.map(({ id, label }) => <li key={id} className={settled.has(id) ? 'font-medium text-(color:--success)' : undefined}>
-            {label}{settled.has(id) && <><span aria-hidden="true"> ✓</span><span className="sr-only"> settled</span></>}
-          </li>)}
+        <ol className="flex flex-wrap items-center gap-1.5" aria-label="Settled checklist">
+          {nodes.map(({ id, label }) => {
+            const isSettled = settled.has(id)
+            const isEditing = activeEdit?.source === 'checklist' && activeEdit.nodeId === id
+            return <li key={id} className={isSettled ? 'font-medium text-(color:--success)' : undefined}>
+              {isEditing ? (
+                <InlineNodeRenameInput
+                  initialValue={label}
+                  ariaLabel={`Rename node ${label}`}
+                  onCommit={(value) => { onRenameNode(id, value); setEditing(null) }}
+                  onCancel={() => {
+                    setEditing(null)
+                    requestAnimationFrame(() => checklistRefs.current.get(id)?.focus())
+                  }}
+                />
+              ) : (
+                <button
+                  ref={(el) => { if (el) checklistRefs.current.set(id, el); else checklistRefs.current.delete(id) }}
+                  type="button"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[3px] px-1 py-0.5 text-inherit transition-colors hover:bg-(--control-hover) hover:text-(color:--text) focus-visible:outline-1 focus-visible:outline-(--iris)"
+                  aria-label={`Rename node ${label}${isSettled ? ', settled' : ''}`}
+                  title="Click to rename node"
+                  onClick={() => setEditing({ source: 'checklist', nodeId: id })}
+                >
+                  <span>{label}</span>
+                  {isSettled && <span aria-hidden="true">✓</span>}
+                </button>
+              )}
+            </li>
+          })}
         </ol>
       </div>
       <div ref={scrollRef} className="overflow-x-auto" tabIndex={0} role="region" aria-label="Paper diagram">
-        <svg role="img" aria-labelledby={`${svgId}-title ${svgId}-description`} viewBox={`0 0 ${width} ${height}`} width={width} height={height}>
-          <title id={`${svgId}-title`}>Dijkstra Paper branches</title>
-          <desc id={`${svgId}-description`}>Current distances from the source: {nodes.filter(({ id }) => latest.has(id)).map(({ id, label }) => `${label}: ${formatDistance(frame.paperNodes[latest.get(id)!].distance)}`).join(', ')}.</desc>
-          <defs>
-            <marker id={`${svgId}-arrow`} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto">
-              <path d="M1 1 7 4 1 7" stroke="context-stroke" strokeWidth={1.4} fill="none" />
-            </marker>
-          </defs>
-          {frame.paperNodes.map(({ parent, nodeId, distance }, i) => {
-            if (parent === null) return null
-            const from = positions[parent]
-            const to = positions[i]
-            const length = Math.hypot(to.x - from.x, to.y - from.y)
-            const dx = (to.x - from.x) / length
-            const dy = (to.y - from.y) / length
-            const superseded = latest.get(nodeId) !== i
-            const ink = superseded ? 'var(--subtle)' : comparison && focusIndex === i ? 'var(--gold)' : 'var(--iris)'
-            return <g key={i} opacity={superseded ? 0.55 : 1}>
-              <line x1={from.x + dx * RADIUS} y1={from.y + dy * RADIUS} x2={to.x - dx * (RADIUS + 2)} y2={to.y - dy * (RADIUS + 2)}
-                stroke={ink} strokeDasharray={distance === Infinity ? '4 4' : undefined} markerEnd={`url(#${svgId}-arrow)`} />
-              <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 5} textAnchor="middle" fill={ink}
-                stroke="var(--surface)" strokeWidth={4} paintOrder="stroke" fontSize={12}>{formatDistance(distance)}</text>
-            </g>
-          })}
-          {frame.paperNodes.map(({ nodeId, distance }, i) => {
-            const { x, y } = positions[i]
-            const current = latest.get(nodeId) === i
-            const active = current && frame.activeNodeId === nodeId
-            const color = active ? 'var(--gold)' : current && settled.has(nodeId) ? 'var(--success)' : current ? 'var(--iris)' : 'var(--subtle)'
-            const label = name(nodeId)
-            return <g key={i} data-paper-node={nodeId} data-superseded={!current} transform={`translate(${x} ${y})`} opacity={current ? 1 : 0.55}>
-              <title>{label}: {formatDistance(distance)}{current ? '' : ' (superseded)'}</title>
-              <circle r={RADIUS} fill={active ? 'var(--selection)' : 'var(--surface)'} stroke={color} strokeWidth={active ? 2 : 1} />
-              <text y={1} dominantBaseline="middle" textAnchor="middle" fill="var(--text)" fontSize={13}>{label.length > 4 ? `${label.slice(0, 3)}…` : label}</text>
-            </g>
-          })}
-        </svg>
+        <div className="relative w-max min-w-full">
+          <svg role="group" aria-labelledby={`${svgId}-title ${svgId}-description`} viewBox={`0 0 ${width} ${height}`} width={width} height={height}>
+            <title id={`${svgId}-title`}>Dijkstra Paper branches</title>
+            <desc id={`${svgId}-description`}>Current distances from the source: {nodes.filter(({ id }) => latest.has(id)).map(({ id, label }) => `${label}: ${formatDistance(frame.paperNodes[latest.get(id)!].distance)}`).join(', ')}.</desc>
+            <defs>
+              <marker id={`${svgId}-arrow`} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto">
+                <path d="M1 1 7 4 1 7" stroke="context-stroke" strokeWidth={1.4} fill="none" />
+              </marker>
+            </defs>
+            {frame.paperNodes.map(({ parent, nodeId, distance }, i) => {
+              if (parent === null) return null
+              const from = positions[parent]
+              const to = positions[i]
+              const length = Math.hypot(to.x - from.x, to.y - from.y)
+              const dx = (to.x - from.x) / length
+              const dy = (to.y - from.y) / length
+              const superseded = latest.get(nodeId) !== i
+              const ink = superseded ? 'var(--subtle)' : comparison && focusIndex === i ? 'var(--gold)' : 'var(--iris)'
+              return <g key={i} opacity={superseded ? 0.55 : 1}>
+                <line x1={from.x + dx * RADIUS} y1={from.y + dy * RADIUS} x2={to.x - dx * (RADIUS + 2)} y2={to.y - dy * (RADIUS + 2)}
+                  stroke={ink} strokeDasharray={distance === Infinity ? '4 4' : undefined} markerEnd={`url(#${svgId}-arrow)`} />
+                <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 5} textAnchor="middle" fill={ink}
+                  stroke="var(--surface)" strokeWidth={4} paintOrder="stroke" fontSize={12}>{formatDistance(distance)}</text>
+              </g>
+            })}
+            {frame.paperNodes.map(({ nodeId, distance }, i) => {
+              const { x, y } = positions[i]
+              const current = latest.get(nodeId) === i
+              const active = current && frame.activeNodeId === nodeId
+              const color = active ? 'var(--gold)' : current && settled.has(nodeId) ? 'var(--success)' : current ? 'var(--iris)' : 'var(--subtle)'
+              const label = name(nodeId)
+              return <g key={i}
+                ref={(el) => { if (el) diagramRefs.current.set(i, el); else diagramRefs.current.delete(i) }}
+                data-paper-node={nodeId}
+                data-superseded={!current}
+                transform={`translate(${x} ${y})`}
+                opacity={current ? 1 : 0.55}
+                role="button"
+                tabIndex={0}
+                aria-label={`Rename node ${label}`}
+                className="cursor-pointer outline-none hover:[&_circle]:stroke-(--iris) hover:[&_circle]:stroke-[2] focus-visible:[&_circle]:stroke-(--iris) focus-visible:[&_circle]:stroke-[2.5]"
+                onClick={() => setEditing({ source: 'diagram', nodeId, paperIndex: i })}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setEditing({ source: 'diagram', nodeId, paperIndex: i })
+                }}
+              >
+                <title>{label}: {formatDistance(distance)}{current ? '' : ' (superseded)'} — Click to rename</title>
+                <circle r={RADIUS} fill={active ? 'var(--selection)' : 'var(--surface)'} stroke={color} strokeWidth={active ? 2 : 1} />
+                <text y={1} dominantBaseline="middle" textAnchor="middle" fill="var(--text)" fontSize={13}>{label.length > 4 ? `${label.slice(0, 3)}…` : label}</text>
+              </g>
+            })}
+          </svg>
+          {activeEdit?.source === 'diagram' && diagramEditPos && (
+            <div className="absolute z-10"
+              style={{
+                left: Math.max(8, Math.min(diagramEditPos.x - 44, Math.max(8, width - 96))),
+                top: Math.max(4, Math.min(diagramEditPos.y - 14, Math.max(4, height - 32))),
+              }}>
+              <InlineNodeRenameInput
+                initialValue={name(activeEdit.nodeId)}
+                ariaLabel={`Rename node ${name(activeEdit.nodeId)}`}
+                className="shadow-[0_4px_14px_rgb(0_0_0/50%)]"
+                onCommit={(value) => { onRenameNode(activeEdit.nodeId, value); setEditing(null) }}
+                onCancel={() => {
+                  const returnIndex = activeEdit.paperIndex
+                  setEditing(null)
+                  requestAnimationFrame(() => diagramRefs.current.get(returnIndex)?.focus())
+                }}
+              />
+            </div>
+          )}
+        </div>
       </div>
       <p className="border-t border-(--divider) px-[14px] py-2 text-(length:--ui-caption) text-(color:--subtle)">
-        Arrow labels show total distance from the source. Faded branches are earlier estimates.
+        Arrow labels show total distance from the source. Faded branches are earlier estimates. Click any node to rename it.
       </p>
     </>
   )

@@ -27,7 +27,9 @@ export function createForceData(graph: GraphModel, previous?: ForceData, placeme
 }
 
 export function sameTopology(previous: GraphModel, next: GraphModel): boolean {
-  return previous.nodes === next.nodes && previous.edges.length === next.edges.length &&
+  return previous.nodes.length === next.nodes.length &&
+    previous.nodes.every(({ id }, index) => next.nodes[index].id === id) &&
+    previous.edges.length === next.edges.length &&
     previous.edges.every(({ id, source, target }, index) => {
       const edge = next.edges[index]
       return edge.id === id && edge.source === source && edge.target === target

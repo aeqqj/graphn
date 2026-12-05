@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createConnectionHold } from '../src/graph/editor/connection-hold.ts'
 
-test('a stationary press must last two seconds before it arms', () => {
+test('a stationary press must last one second before it arms', () => {
   const hold = createConnectionHold(100, 20, 30)
-  assert.equal(hold.progress(2099) < 1, true)
-  assert.equal(hold.progress(2100), 1)
+  assert.equal(hold.progress(1099) < 1, true)
+  assert.equal(hold.progress(1100), 1)
 })
 
 test('moving and returning to the start does not restart a canceled hold', () => {

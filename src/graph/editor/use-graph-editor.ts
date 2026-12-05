@@ -9,11 +9,12 @@ export type EditTool = 'add' | null
 type Options = {
   graph: GraphModel
   setGraph: (graph: GraphModel) => void
+  onRenameNode: (id: string, label: string) => boolean
   showEdgeWeights: () => void
   onChooseStart?: (id: string) => void
 }
 
-export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart }: Options) {
+export function useGraphEditor({ graph, setGraph, onRenameNode, showEdgeWeights, onChooseStart }: Options) {
   const [placement, setPlacement] = useState<NodePlacement | null>(null)
   const [tool, setTool] = useState<EditTool>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -82,7 +83,14 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
     }
     setSelection(hit)
     setEditorOpen(hit !== null)
+    if (hit?.kind === 'node') setNodeName(nodeLabel(hit.id))
     if (hit?.kind === 'edge') setWeight(String(graph.edges.find(({ id }) => id === hit.id)?.weight ?? 1))
+  }
+  const saveNodeName = () => {
+    if (!selectedNode) return
+    if (!onRenameNode(selectedNode, nodeName)) return setError('Enter a node label.')
+    setError('')
+    setEditorOpen(false)
   }
   const saveWeight = () => {
     if (!selectedEdge) return
@@ -133,7 +141,7 @@ export function useGraphEditor({ graph, setGraph, showEdgeWeights, onChooseStart
     },
     dialog: {
       tool, editorOpen, selectedEdge, selectedNode, selection, nodeLabel,
-      nodeName, nextNode, connection, weight, error, chooseTool, connectNodes, saveWeight,
+      nodeName, nextNode, connection, weight, error, chooseTool, connectNodes, saveNodeName, saveWeight,
       removeSelection, setEditorOpen, setNodeName, setWeight, setError,
     },
   }
